@@ -1,253 +1,156 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>365法文日記 🇫🇷 | Journal Français 365</title>
-    <link rel="stylesheet" href="style.css">
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Cap DELF B1 🇫🇷｜OFII A1 → DELF B1 每日法文實戰</title>
+	<link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="container">
-        <!-- 頁首 -->
-        <header class="header">
-            <h1>📖 365法文日記</h1>
-            <p class="subtitle">每天一個冒險，學習法文不間斷</p>
-            <!--（語音診斷按鈕已移除）-->
-            <div class="header-stats">
-                <div class="stat">
-                    <span class="stat-label">當前</span>
-                    <span class="stat-value" id="currentDay">1</span>
-                    <span class="stat-label">/365天</span>
-                </div>
-                <div class="stat">
-                    <span class="stat-label">完成</span>
-                    <span class="stat-value" id="completedDays">0</span>
-                    <span class="stat-label">天</span>
-                </div>
-                <div class="stat">
-                    <span class="stat-label">⭐</span>
-                    <span class="stat-value" id="totalStars">0</span>
-                </div>
-            </div>
-        </header>
+	<div class="tricolor-bar" aria-hidden="true">
+		<span class="tri-blue"></span>
+		<span class="tri-white"></span>
+		<span class="tri-red"></span>
+	</div>
 
-        <!-- 主要內容區 -->
-        <main class="main-content">
-            <!-- 左側：日記列表 -->
-            <aside class="diary-sidebar">
-                <h2>📚 我的日記本</h2>
-                
-                <!-- 自訂句型按鈕 -->
-                <div class="custom-phrases-btn" id="customPhrasesBtn" style="display: none;">
-                    <button class="phrases-button">
-                        <span class="phrases-icon">⭐</span>
-                        <div class="phrases-text">
-                            <strong>必學句型</strong>
-                            <small>自訂題庫練習</small>
-                        </div>
-                    </button>
-                </div>
-                
-                <div class="diary-filter">
-                    <button class="filter-btn active" data-filter="all">全部</button>
-                    <button class="filter-btn" data-filter="completed">已完成</button>
-                    <button class="filter-btn" data-filter="locked">未解鎖</button>
-                </div>
-                <div class="diary-list" id="diaryList">
-                    <!-- 日記列表將由JS動態生成 -->
-                </div>
-            </aside>
+	<header class="topbar">
+		<div class="topbar-inner">
+			<div class="brand">
+				<div class="brand-logo">🇫🇷</div>
+				<div>
+					<h1>Cap DELF B1</h1>
+					<p class="brand-sub">OFII A1 → A2 → DELF B1 每日 10 分鐘漸進實戰</p>
+				</div>
+			</div>
 
-            <!-- 中間：遊戲區域 -->
-            <section class="game-area">
-                <!-- 歡迎畫面 -->
-                <div class="welcome-screen" id="welcomeScreen">
-                    <div class="welcome-content">
-                        <h2>🎮 歡迎來到365法文日記！</h2>
-                        <p>這是一個為期365天的法文學習冒險。</p>
-                        <p>每天解鎖一個新關卡，完成挑戰後記錄在你的日記本中。</p>
-                        <div class="difficulty-info">
-                            <div class="diff-card">
-                                <span class="diff-icon">🌱</span>
-                                <h3>第1-100天</h3>
-                                <p>初級 - 基礎單字與問候</p>
-                            </div>
-                            <div class="diff-card">
-                                <span class="diff-icon">🌿</span>
-                                <h3>第101-200天</h3>
-                                <p>中級 - 日常對話與文法</p>
-                            </div>
-                            <div class="diff-card">
-                                <span class="diff-icon">🌳</span>
-                                <h3>第201-365天</h3>
-                                <p>高級 - 複雜句型與文化</p>
-                            </div>
-                        </div>
-                        <button class="btn-primary" id="startBtn">開始冒險 🚀</button>
-                        <button class="btn-secondary" id="continueBtn" style="display:none;">繼續遊戲</button>
-                    </div>
-                </div>
+			<div class="topbar-meta">
+				<div class="stat-pill" title="連續學習天數">🔥 <strong id="statStreak">0</strong> 天</div>
+				<div class="stat-pill" title="已完成單元">📘 <strong id="statUnits">0</strong>/24</div>
+				<div class="stat-pill stat-pill-due" id="quickDuePill" title="前往間隔複習">🔄 待複習 <strong id="statDue">0</strong></div>
+			</div>
 
-                <!-- 遊戲畫面 -->
-                <div class="game-screen" id="gameScreen" style="display:none;">
-                    <!-- 關卡資訊 -->
-                    <div class="level-header">
-                        <div class="level-info">
-                            <span class="level-badge" id="levelBadge">第1天</span>
-                            <h2 id="levelTitle">今天的冒險</h2>
-                            <p class="level-difficulty" id="levelDifficulty">🌱 初級</p>
-                        </div>
-                        <div class="voice-controls">
-                            <button class="voice-control-btn active" id="autoPlayToggle">🔊 自動播放：開</button>
-                            <div class="speed-control">
-                                <label for="speedControl">語速：</label>
-                                <input type="range" id="speedControl" min="0.5" max="1.5" step="0.1" value="0.9">
-                                <span id="speedValue">0.9x</span>
-                            </div>
-                            <button class="save-btn" id="manualSaveBtn" title="手動存檔">💾</button>
-                        </div>
-                        <div class="level-progress">
-                            <div class="progress-bar">
-                                <div class="progress-fill" id="progressFill"></div>
-                            </div>
-                            <span class="progress-text" id="progressText">0/5 完成</span>
-                        </div>
-                    </div>
+			<div class="voice-bar">
+				<button type="button" class="chip-btn active" id="autoPlayBtn">🔊 自動朗讀：開</button>
+				<label class="speed-box" title="調整法文朗讀語速">
+					<span>語速</span>
+					<input type="range" id="rateSlider" min="0.6" max="1.2" step="0.05" value="0.9">
+					<strong id="rateVal">0.9x</strong>
+				</label>
+			</div>
+		</div>
 
-                    <!-- 故事敘述 -->
-                    <div class="story-panel" id="storyPanel">
-                        <div class="story-content" id="storyContent">
-                            <!-- 故事內容 -->
-                        </div>
-                    </div>
+		<nav class="main-nav" id="mainNav" aria-label="主要功能選單">
+			<button type="button" class="nav-tab active" data-tab="curriculum">📚 漸進課綱</button>
+			<button type="button" class="nav-tab" data-tab="exam">🎯 DELF B1 考科</button>
+			<button type="button" class="nav-tab" data-tab="phrases">⭐ 我的句型本 <span class="tab-count" id="phraseCountBadge">0</span></button>
+			<button type="button" class="nav-tab" data-tab="srs">🔄 錯題複習 <span class="tab-count" id="srsCountBadge">0</span></button>
+		</nav>
+	</header>
 
-                    <!-- 問題區域 -->
-                    <div class="question-panel" id="questionPanel">
-                        <h3 class="question-title" id="questionTitle">問題</h3>
-                        <div class="question-content" id="questionContent">
-                            <!-- 問題內容 -->
-                        </div>
-                        <div class="answer-options" id="answerOptions">
-                            <!-- 選項 -->
-                        </div>
-                        <div class="sorting-area" id="sortingArea" style="display:none;">
-                            <div class="sorting-instruction">拖曳單字到下方排列成正確的句子</div>
-                            <div class="word-bank" id="wordBank">
-                                <!-- 待排序的單字 -->
-                            </div>
-                            <div class="sentence-builder" id="sentenceBuilder">
-                                <!-- 拖曳到這裡 -->
-                            </div>
-                            <button class="btn-submit" id="submitSortingBtn">檢查答案</button>
-                        </div>
-                        <div class="answer-input-container" id="answerInputContainer" style="display:none;">
-                            <input type="text" id="answerInput" class="answer-input" placeholder="輸入你的答案...">
-                            <!-- 法文虛擬鍵盤 -->
-                            <div class="french-keyboard" id="frenchKeyboard" style="display:none;">
-                                <div class="keyboard-title">法文特殊字母</div>
-                                <div class="keyboard-buttons">
-                                    <button class="key-btn" data-char="à">à</button>
-                                    <button class="key-btn" data-char="â">â</button>
-                                    <button class="key-btn" data-char="é">é</button>
-                                    <button class="key-btn" data-char="è">è</button>
-                                    <button class="key-btn" data-char="ê">ê</button>
-                                    <button class="key-btn" data-char="ë">ë</button>
-                                    <button class="key-btn" data-char="î">î</button>
-                                    <button class="key-btn" data-char="ï">ï</button>
-                                    <button class="key-btn" data-char="ô">ô</button>
-                                    <button class="key-btn" data-char="ù">ù</button>
-                                    <button class="key-btn" data-char="û">û</button>
-                                    <button class="key-btn" data-char="ü">ü</button>
-                                    <button class="key-btn" data-char="ç">ç</button>
-                                    <button class="key-btn" data-char="œ">œ</button>
-                                    <button class="key-btn" data-char="æ">æ</button>
-                                    <button class="key-btn uppercase" data-char="À">À</button>
-                                    <button class="key-btn uppercase" data-char="É">É</button>
-                                    <button class="key-btn uppercase" data-char="È">È</button>
-                                    <button class="key-btn uppercase" data-char="Ç">Ç</button>
-                                </div>
-                                <div class="keyboard-hint">💡 點擊字母插入到輸入框</div>
-                            </div>
-                            <button class="btn-submit" id="submitAnswerBtn">提交</button>
-                        </div>
-                    </div>
+	<main class="app-shell">
+		<!-- TAB 1: PROGRESSIVE CURRICULUM -->
+		<section id="tab-curriculum" class="tab-panel active">
+			<div id="curriculumOverview">
+				<div class="hero-card" id="heroRecommendation"></div>
+				<div class="phase-filter-bar" id="phaseFilterBar"></div>
+				<div class="unit-grid" id="unitGrid"></div>
+			</div>
+			<div id="unitWorkspace" class="hidden"></div>
+		</section>
 
-                    <!-- 結果反饋 -->
-                    <div class="feedback-panel" id="feedbackPanel" style="display:none;">
-                        <div class="feedback-content">
-                            <div class="feedback-icon" id="feedbackIcon"></div>
-                            <h3 id="feedbackTitle"></h3>
-                            <p id="feedbackMessage"></p>
-                            <button class="btn-primary" id="nextQuestionBtn">下一題</button>
-                        </div>
-                    </div>
+		<!-- TAB 2: DELF B1 EXAM STUDIO -->
+		<section id="tab-exam" class="tab-panel">
+			<div class="subtab-bar" id="examSubtabBar">
+				<button type="button" class="subtab-btn active" data-subtab="reading">📰 閱讀理解（4 篇）</button>
+				<button type="button" class="subtab-btn" data-subtab="writing">✍️ 160 字寫作教練（4 題）</button>
+				<button type="button" class="subtab-btn" data-subtab="speaking">🗣️ 口說三關實戰（6 題）</button>
+			</div>
+			<div id="examContent"></div>
+		</section>
 
-                    <!-- 關卡完成 -->
-                    <div class="level-complete" id="levelComplete" style="display:none;">
-                        <div class="complete-content">
-                            <h2>🎉 恭喜完成今天的冒險！</h2>
-                            <div class="stars-earned" id="starsEarned"></div>
-                            <div class="level-summary" id="levelSummary"></div>
-                            <div class="diary-preview">
-                                <h3>📝 今日日記</h3>
-                                <div class="diary-entry" id="diaryPreview"></div>
-                            </div>
-                            <div class="complete-actions">
-                                <button class="btn-primary" id="nextDayBtn">繼續下一天 →</button>
-                                <button class="btn-secondary" id="rechallengeBtn">🔄 重新挑戰</button>
-                                <button class="btn-secondary" id="viewDiaryBtn">查看日記本</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
+		<!-- TAB 3: PERSONAL PHRASEBOOK -->
+		<section id="tab-phrases" class="tab-panel">
+			<div id="phrasesMainView">
+				<div class="phrases-header-card">
+					<div>
+						<h2>⭐ 我的法文必學句型本</h2>
+						<p class="muted">已無損保留你原本收集的所有句型，並改用「真實同池干擾選項」出題。可直接在下方秒速新增、批次貼上（支援 Excel 複製貼上）或開始翻卡／測驗！</p>
+					</div>
+					<div class="phrases-top-actions">
+						<button type="button" class="btn btn-primary" id="startPhraseQuizBtn">🎧 句型實戰測驗（10題）</button>
+						<button type="button" class="btn btn-secondary" id="startFlashcardBtn">🃏 翻卡背誦模式</button>
+					</div>
+				</div>
 
-            <!-- 右側：學習筆記 -->
-            <aside class="notes-sidebar">
-                <h2>📝 今日筆記</h2>
-                <div class="notes-content" id="notesContent">
-                    <p class="notes-empty">完成挑戰後會顯示今日學習內容</p>
-                </div>
-                <div class="vocabulary-list" id="vocabularyList">
-                    <!-- 單字列表 -->
-                </div>
-            </aside>
-        </main>
+				<div class="phrase-composer-grid">
+					<form class="card composer-card" id="addPhraseForm">
+						<h3>➕ 秒速新增單句</h3>
+						<div class="form-row">
+							<label>法文句子（Français）</label>
+							<input type="text" id="newPhraseFr" placeholder="例：J'ai hâte de passer le DELF B1 !" required>
+							<div class="mini-accent-bar" id="phraseAccentBar"></div>
+						</div>
+						<div class="form-row two-col">
+							<div>
+								<label>中文意思</label>
+								<input type="text" id="newPhraseZh" placeholder="例：我好期待考 DELF B1！" required>
+							</div>
+							<div>
+								<label>分類標籤</label>
+								<input type="text" id="newPhraseTag" placeholder="例：口語表達 / 行政 / B1金句" value="個人筆記">
+							</div>
+						</div>
+						<div class="form-row">
+							<label>補充筆記（選填）</label>
+							<input type="text" id="newPhraseNote" placeholder="例：avoir hâte de + V = 迫不及待做某事">
+						</div>
+						<button type="submit" class="btn btn-primary">儲存這一句</button>
+					</form>
 
-        <!-- 日記詳細視窗 -->
-        <div class="modal" id="diaryModal">
-            <div class="modal-content">
-                <span class="modal-close" id="closeModal">&times;</span>
-                <h2 id="modalTitle">日記詳情</h2>
-                <div class="modal-body" id="modalBody">
-                    <!-- 日記內容 -->
-                </div>
-            </div>
-        </div>
-    </div>
+					<div class="card composer-card">
+						<h3>📋 批次匯入（支援 Excel 直接貼上）</h3>
+						<p class="muted small">每行一句，用 <code>|</code>、<code> - </code> 或 Excel 複製出來的 Tab 分隔「法文」與「中文」：</p>
+						<textarea id="bulkPhraseInput" rows="4" placeholder="Ça vaut le coup. | 這很值得。&#10;Je n'en peux plus ! | 我受不了了！"></textarea>
+						<div class="bulk-actions">
+							<input type="text" id="bulkPhraseTag" placeholder="匯入標籤" value="批次匯入">
+							<button type="button" class="btn btn-secondary" id="bulkImportBtn">一鍵匯入</button>
+						</div>
+						<div class="backup-row">
+							<button type="button" class="btn btn-ghost btn-sm" id="exportBackupBtn">💾 匯出全部學習備份 (JSON)</button>
+							<label class="btn btn-ghost btn-sm file-label">
+								📂 還原備份
+								<input type="file" id="importBackupInput" accept=".json" hidden>
+							</label>
+						</div>
+					</div>
+				</div>
 
-    <!-- 自訂題庫 - 分類載入 -->
-    <script src="custom_questions/basic_examples.js"></script>
-    <script src="custom_questions/intentions.js"></script>
-    <script src="custom_questions/effects.js"></script>
-    <script src="custom_questions/laziness.js"></script>
-    <script src="custom_questions/colloquial.js"></script>
-    <script src="custom_questions/emotions.js"></script>
-    <script src="custom_questions_loader.js"></script>
-    
-    <script src="data.js"></script>
-    <script src="game.js"></script>
-    <script>
-        // 語速控制顯示更新
-        document.addEventListener('DOMContentLoaded', () => {
-            const speedControl = document.getElementById('speedControl');
-            const speedValue = document.getElementById('speedValue');
-            if (speedControl && speedValue) {
-                speedControl.addEventListener('input', (e) => {
-                    speedValue.textContent = e.target.value + 'x';
-                });
-            }
-        });
-    </script>
+				<div class="phrase-toolbar">
+					<input type="search" id="phraseSearchInput" class="search-input" placeholder="🔍 搜尋法文或中文...">
+					<div class="tag-pills" id="phraseTagPills"></div>
+				</div>
+				<div class="phrase-list" id="phraseList"></div>
+			</div>
+
+			<div id="phrasesPracticeView" class="hidden"></div>
+		</section>
+
+		<!-- TAB 4: SRS REVIEW -->
+		<section id="tab-srs" class="tab-panel">
+			<div id="srsDashboard"></div>
+			<div id="srsSessionView" class="hidden"></div>
+		</section>
+	</main>
+
+	<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+	<!-- Clean Modular Scripts (Instant Load, Zero Lag) -->
+	<script src="js/user_phrases_seed.js"></script>
+	<script src="js/voice.js"></script>
+	<script src="js/storage.js"></script>
+	<script src="js/curriculum_p1.js"></script>
+	<script src="js/curriculum_p2.js"></script>
+	<script src="js/delf_exam.js"></script>
+	<script src="js/app.js"></script>
 </body>
 </html>
