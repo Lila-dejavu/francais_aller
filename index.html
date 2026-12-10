@@ -4,7 +4,7 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Cap DELF B1 🇫🇷｜OFII A1 → DELF B1 每日法文實戰</title>
-	<link rel="stylesheet" href="style.css">
+	<link rel="stylesheet" href="style.css?v=20261210-02">
 </head>
 <body>
 	<div class="tricolor-bar" aria-hidden="true">
@@ -51,7 +51,9 @@
 		<!-- TAB 1: PROGRESSIVE CURRICULUM -->
 		<section id="tab-curriculum" class="tab-panel active">
 			<div id="curriculumOverview">
+				<div class="backup-notice-bar" id="backupReminderBar"></div>
 				<div class="hero-card" id="heroRecommendation"></div>
+				<div id="dailyFlowSection"></div>
 				<div class="phase-filter-bar" id="phaseFilterBar"></div>
 				<div class="unit-grid" id="unitGrid"></div>
 			</div>
@@ -61,9 +63,11 @@
 		<!-- TAB 2: DELF B1 EXAM STUDIO -->
 		<section id="tab-exam" class="tab-panel">
 			<div class="subtab-bar" id="examSubtabBar">
-				<button type="button" class="subtab-btn active" data-subtab="reading">📰 閱讀理解（4 篇）</button>
-				<button type="button" class="subtab-btn" data-subtab="writing">✍️ 160 字寫作教練（4 題）</button>
-				<button type="button" class="subtab-btn" data-subtab="speaking">🗣️ 口說三關實戰（6 題）</button>
+				<button type="button" class="subtab-btn active" data-subtab="listening">🎧 聽力理解（3 篇）</button>
+				<button type="button" class="subtab-btn" data-subtab="reading">📰 閱讀理解（4 篇）</button>
+				<button type="button" class="subtab-btn" data-subtab="writing">✍️ 160–180 字寫作（4 題）</button>
+				<button type="button" class="subtab-btn" data-subtab="speaking">🗣️ 口說三關（6 題）</button>
+				<button type="button" class="subtab-btn" data-subtab="rescue">🆘 卡住急救包</button>
 			</div>
 			<div id="examContent"></div>
 		</section>
@@ -74,11 +78,12 @@
 				<div class="phrases-header-card">
 					<div>
 						<h2>⭐ 我的法文必學句型本</h2>
-						<p class="muted">已無損保留你原本收集的所有句型，並改用「真實同池干擾選項」出題。可直接在下方秒速新增、批次貼上（支援 Excel 複製貼上）或開始翻卡／測驗！</p>
+						<p class="muted">保留並持續擴充你的實用句型：支援聽力、空格填空、中翻法反向測驗與「聽→說→寫」跟著唸循環，讓句型從認得變說得出來！</p>
 					</div>
 					<div class="phrases-top-actions">
-						<button type="button" class="btn btn-primary" id="startPhraseQuizBtn">🎧 句型實戰測驗（10題）</button>
-						<button type="button" class="btn btn-secondary" id="startFlashcardBtn">🃏 翻卡背誦模式</button>
+						<button type="button" class="btn btn-primary" id="startPhraseQuizBtn">✍️ 綜合測驗（填空＋中翻法）</button>
+						<button type="button" class="btn btn-secondary" id="startShadowDrillBtn">🎙️ 跟著唸（聽說寫循環）</button>
+						<button type="button" class="btn btn-ghost" id="startFlashcardBtn">🃏 翻卡背誦</button>
 					</div>
 				</div>
 
@@ -142,15 +147,63 @@
 		</section>
 	</main>
 
+	<footer class="site-footer">
+		<div class="site-footer-inner">
+			<div>
+				<strong>Cap DELF B1 🇫🇷</strong>｜OFII A1 → A2 → DELF B1 聽說讀寫每日實戰站
+			</div>
+			<div class="muted small">
+				學習紀錄與個人句型本僅儲存在目前瀏覽器（localStorage），建議定期備份 JSON 檔案以防換裝置或清除資料時遺失。
+			</div>
+		</div>
+	</footer>
+
+	<!-- Native In-Page Phrase Edit Modal (works reliably on all phones & browsers) -->
+	<div id="editPhraseModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+		<div class="modal-card">
+			<div class="modal-head">
+				<h3 id="editModalTitle">✏️ 編輯句型</h3>
+				<button type="button" class="btn btn-ghost btn-sm" id="closeEditModalBtn" aria-label="關閉">✕</button>
+			</div>
+			<form id="editPhraseForm">
+				<input type="hidden" id="editPhraseId">
+				<div class="form-row">
+					<label for="editPhraseFr">法文句子（Français）</label>
+					<input type="text" id="editPhraseFr" required>
+					<div class="mini-accent-bar" id="editAccentBar"></div>
+				</div>
+				<div class="form-row">
+					<label for="editPhraseZh">中文意思</label>
+					<input type="text" id="editPhraseZh" required>
+				</div>
+				<div class="form-row two-col">
+					<div>
+						<label for="editPhraseTag">分類標籤</label>
+						<input type="text" id="editPhraseTag" required>
+					</div>
+					<div>
+						<label for="editPhraseNote">補充筆記（選填）</label>
+						<input type="text" id="editPhraseNote">
+					</div>
+				</div>
+				<div class="modal-actions">
+					<button type="button" class="btn btn-ghost" id="cancelEditPhraseBtn">取消</button>
+					<button type="submit" class="btn btn-primary" id="saveEditPhraseBtn">💾 儲存修改</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
 	<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
 	<!-- Clean Modular Scripts (Instant Load, Zero Lag) -->
-	<script src="js/user_phrases_seed.js"></script>
-	<script src="js/voice.js"></script>
-	<script src="js/storage.js"></script>
-	<script src="js/curriculum_p1.js"></script>
-	<script src="js/curriculum_p2.js"></script>
-	<script src="js/delf_exam.js"></script>
-	<script src="js/app.js?v=20261210-01"></script>
+	<script src="js/user_phrases_seed.js?v=20261210-02"></script>
+	<script src="js/voice.js?v=20261210-02"></script>
+	<script src="js/storage.js?v=20261210-02"></script>
+	<script src="js/curriculum_p1.js?v=20261210-02"></script>
+	<script src="js/curriculum_p2.js?v=20261210-02"></script>
+	<script src="js/dialogues_extended.js?v=20261210-02"></script>
+	<script src="js/delf_exam.js?v=20261210-02"></script>
+	<script src="js/app.js?v=20261210-02"></script>
 </body>
 </html>

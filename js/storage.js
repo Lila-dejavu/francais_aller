@@ -23,7 +23,8 @@
 		_defaultState() {
 			const seed = Array.isArray(window.USER_PHRASES_SEED) ? window.USER_PHRASES_SEED : [];
 			return {
-				version: 1,
+				version: 2,
+				seedVersion: 2,
 				completedUnits: {},
 				srs: {},
 				userPhrases: seed.map((p, idx) => ({
@@ -35,8 +36,13 @@
 					createdAt: Date.now() - (seed.length - idx) * 1000
 				})),
 				streak: { count: 0, lastDate: null, totalAnswered: 0, totalCorrect: 0 },
+				skills: { listening: 0, speaking: 0, reading: 0, writing: 0 },
+				daily: { date: todayStr(), dialogueDone: false, speakingDone: false, writingDone: false, dailyWritingDraft: '' },
 				writingDrafts: {},
-				examProgress: { reading: {}, speaking: {} },
+				speakingDrafts: {},
+				speakingGender: 'f',
+				lastBackupAt: null,
+				examProgress: { listening: {}, reading: {}, writing: {}, speaking: {} },
 				settings: { rate: 0.9, autoPlay: true, blindListening: true }
 			};
 		},
@@ -52,14 +58,21 @@
 						...parsed,
 						settings: { ...def.settings, ...(parsed.settings || {}) },
 						streak: { ...def.streak, ...(parsed.streak || {}) },
+						skills: { ...def.skills, ...(parsed.skills || {}) },
+						daily: { ...def.daily, ...(parsed.daily || {}) },
+						speakingDrafts: parsed.speakingDrafts || {},
+						speakingGender: parsed.speakingGender === 'm' ? 'm' : 'f',
 						examProgress: {
+							listening: (parsed.examProgress && parsed.examProgress.listening) || {},
 							reading: (parsed.examProgress && parsed.examProgress.reading) || {},
+							writing: (parsed.examProgress && parsed.examProgress.writing) || {},
 							speaking: (parsed.examProgress && parsed.examProgress.speaking) || {}
 						}
 					};
 					if (!Array.isArray(this.state.userPhrases)) {
 						this.state.userPhrases = def.userPhrases;
 					}
+					this._migrateSeedV2();
 					return this.state;
 				}
 			} catch (e) {
@@ -68,6 +81,89 @@
 			this.state = this._defaultState();
 			this.save();
 			return this.state;
+		},
+
+		_migrateSeedV2() {
+			if (!this.state || (this.state.seedVersion || 0) >= 2) return;
+			const patches = {
+				"je t' aime": { fr: "Je t'aime.", zh: "我愛你。" },
+				"merci": { fr: "Merci.", zh: "謝謝。", note: "發音：/mɛʁ.si/（ㄇㄝㄦ-ㄙㄧ，重音在第二音節）" },
+				"j'ai faim": { fr: "J'ai faim.", zh: "我餓了。" },
+				"pas de soucis.": { fr: "Pas de soucis.", zh: "沒問題 / 不客氣。" },
+				"ça va vraiment m'aider.": { fr: "Ça va vraiment m'aider.", zh: "這真的會幫到我。" },
+				"ça va vraiment changer sa vie.)": { fr: "Ça va vraiment changer sa vie.", zh: "這真的會改變他的生活。" },
+				"j'ai la flemme de faire des amis avec les coréens.": {
+					fr: "J'ai la flemme de me faire des amis parmi les Coréens.",
+					zh: "我懶得跟韓國人交朋友。",
+					note: "交朋友用反身動詞 se faire des amis；民族名詞（les Coréens）首字母要大寫。"
+				},
+				"j'ai la flemme de mémoriser les noms de plantes": { fr: "J'ai la flemme de mémoriser les noms de plantes." },
+				"je ne suis pas sorti dehors depuis des jours parce que j'ai honte de ma gueule.": {
+					fr: "Je ne suis pas sorti(e) dehors depuis des jours parce que j'ai honte de ma gueule."
+				},
+				"j'ai zappé le cours ce matin parce que je me suis levée trop tard.": {
+					fr: "J'ai zappé le cours ce matin parce que je me suis levé(e) trop tard."
+				},
+				"je me suis disputé avec mes parents parce que je voulais partir chercher du boulot à paris.": {
+					fr: "Je me suis disputé(e) avec mes parents parce que je voulais partir chercher du boulot à Paris."
+				},
+				"je n'avais jamais eu l'intention de voyager seule en asie.": {
+					fr: "Je n'avais jamais eu l'intention de voyager seul(e) en Asie."
+				}
+			};
+			const seen = new Set();
+			this.state.userPhrases = (this.state.userPhrases || []).filter(p => {
+				if (!p || !p.fr) return false;
+				const low = p.fr.trim().toLowerCase();
+				const patch = patches[low];
+				if (patch) {
+					if (patch.fr) p.fr = patch.fr;
+					if (patch.zh) p.zh = patch.zh;
+					if (patch.note && !p.note) p.note = patch.note;
+				}
+				const normKey = p.fr.trim().toLowerCase();
+				if (seen.has(normKey)) return false; // drop exact duplicates (e.g. postulé pour ce job)
+				seen.add(normKey);
+				return true;
+			});
+			this.state.seedVersion = 2;
+			this.save();
+		},
+
+		recordSkill(skill, delta = 1) {
+			if (!this.state.skills) this.state.skills = { listening: 0, speaking: 0, reading: 0, writing: 0 };
+			if (typeof this.state.skills[skill] !== 'number') this.state.skills[skill] = 0;
+			this.state.skills[skill] += delta;
+			this.save();
+		},
+
+		getDailyState() {
+			const today = todayStr();
+			if (!this.state.daily || this.state.daily.date !== today) {
+				this.state.daily = {
+					date: today,
+					dialogueDone: false,
+					speakingDone: false,
+					writingDone: false,
+					dailyWritingDraft: (this.state.daily && this.state.daily.dailyWritingDraft) || ''
+				};
+				this.save();
+			}
+			return this.state.daily;
+		},
+
+		markDailyStep(step) {
+			const d = this.getDailyState();
+			if (step in d) {
+				d[step] = true;
+				this.save();
+			}
+		},
+
+		saveSpeakingDraft(taskId, text) {
+			if (!this.state.speakingDrafts) this.state.speakingDrafts = {};
+			this.state.speakingDrafts[taskId] = { text: String(text || ''), savedAt: Date.now() };
+			this.save();
 		},
 
 		save() {
@@ -248,6 +344,8 @@
 		},
 
 		exportBackup() {
+			this.state.lastBackupAt = Date.now();
+			this.save();
 			return JSON.stringify(this.state, null, 2);
 		},
 
@@ -256,7 +354,17 @@
 			if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.userPhrases)) {
 				throw new Error('無效的備份檔格式');
 			}
-			this.state = { ...this._defaultState(), ...parsed };
+			const def = this._defaultState();
+			this.state = {
+				...def,
+				...parsed,
+				settings: { ...def.settings, ...(parsed.settings || {}) },
+				streak: { ...def.streak, ...(parsed.streak || {}) },
+				skills: { ...def.skills, ...(parsed.skills || {}) },
+				daily: { ...def.daily, ...(parsed.daily || {}) },
+				examProgress: { ...def.examProgress, ...(parsed.examProgress || {}) }
+			};
+			this._migrateSeedV2();
 			this.save();
 			return true;
 		}

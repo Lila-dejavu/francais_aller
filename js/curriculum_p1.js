@@ -18,7 +18,7 @@
 			frTitle: 'Mon quotidien en France',
 			goal: '流暢描述自己在法國的日常作息、習慣與頻率（銜接 OFII A1）',
 			lesson: {
-				grammar: 'A1 邁向 A2 的第一步，是讓現在式句子更自然：搭配反身動詞（se lever, se promener）與頻率副詞（souvent 常常、parfois 有時、rarement 很少、d\'habitude 通常），並注意副詞通常放在動詞「後面」。',
+				grammar: 'A1 邁向 A2 的第一步，是讓現在式句子更自然：搭配反身動詞（se lever, se promener）與頻率副詞。特別注意副詞位置要分開記：\n① 短頻率副詞（souvent 常常、parfois 有時、rarement 很少、toujours 總是、jamais 從不）放在現在式動詞「後面」（例：Je prends souvent le métro.）。\n② d\'habitude（通常）是時間片語，通常放在「句首」加逗號（例：D\'habitude, je me lève à 7h30.），也可以放句尾。',
 				examples: [
 					{ fr: "D'habitude, je me lève à sept heures et demie.", zh: '通常我七點半起床。' },
 					{ fr: "Je prends souvent le métro pour aller en cours.", zh: '我常搭地鐵去上課。' },

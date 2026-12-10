@@ -37,7 +37,7 @@ window.USER_PHRASES_SEED = [
     },
     {
         "fr":  "Pas de soucis.",
-        "zh":  "別傷腦筋!",
+        "zh":  "沒問題 / 不客氣。",
         "tag":  "Pas 實用短句"
     },
     {
@@ -131,12 +131,12 @@ window.USER_PHRASES_SEED = [
         "tag":  "口語表達"
     },
     {
-        "fr":  "Je ne suis pas sorti dehors depuis des jours parce que j\u0027ai honte de ma gueule.",
+        "fr":  "Je ne suis pas sorti(e) dehors depuis des jours parce que j\u0027ai honte de ma gueule.",
         "zh":  "我已經有好幾天沒出門了，因為我很不爽自己的鳥臉。",
         "tag":  "口語表達"
     },
     {
-        "fr":  "J\u0027ai zappé le cours ce matin parce que je me suis levée trop tard.",
+        "fr":  "J\u0027ai zappé le cours ce matin parce que je me suis levé(e) trop tard.",
         "zh":  "我今天早上翹了課，因為我起床太晚了。",
         "tag":  "口語表達"
     },
@@ -146,7 +146,7 @@ window.USER_PHRASES_SEED = [
         "tag":  "口語表達"
     },
     {
-        "fr":  "Je me suis disputé avec mes parents parce que je voulais partir chercher du boulot à Paris.",
+        "fr":  "Je me suis disputé(e) avec mes parents parce que je voulais partir chercher du boulot à Paris.",
         "zh":  "我跟我爸媽吵架了，因為我想離開去巴黎找工作。",
         "tag":  "口語表達"
     },
@@ -166,18 +166,19 @@ window.USER_PHRASES_SEED = [
         "tag":  "口語表達"
     },
     {
-        "fr":  "Je t\u0027 aime",
-        "zh":  "我愛你",
+        "fr":  "Je t\u0027aime.",
+        "zh":  "我愛你。",
         "tag":  "自訂句型"
     },
     {
-        "fr":  "merci",
-        "zh":  "謝謝 (梅西)",
-        "tag":  "自訂句型"
+        "fr":  "Merci.",
+        "zh":  "謝謝。",
+        "tag":  "自訂句型",
+        "note": "發音：/mɛʁ.si/（ㄇㄝㄦ-ㄙㄧ，重音在第二音節）"
     },
     {
-        "fr":  "J\u0027ai faim",
-        "zh":  "我餓了",
+        "fr":  "J\u0027ai faim.",
+        "zh":  "我餓了。",
         "tag":  "自訂句型"
     },
     {
@@ -226,17 +227,17 @@ window.USER_PHRASES_SEED = [
         "tag":  "意願與打算"
     },
     {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention de voyager seule en Asie.",
+        "fr":  "Je n\u0027avais jamais eu l\u0027intention de voyager seul(e) en Asie.",
         "zh":  "我之前從未有過獨自一人去亞洲旅行的意願。",
         "tag":  "意願與打算"
     },
     {
         "fr":  "Ça va vraiment m\u0027aider.",
-        "zh":  "這真的有幫到我。",
+        "zh":  "這真的會幫到我。",
         "tag":  "自訂句型"
     },
     {
-        "fr":  "Ça va vraiment changer sa vie.)",
+        "fr":  "Ça va vraiment changer sa vie.",
         "zh":  "這真的會改變他的生活。",
         "tag":  "影響與結果"
     },
@@ -278,11 +279,6 @@ window.USER_PHRASES_SEED = [
     {
         "fr":  "Ça va vraiment faire plaisir à tout le monde.",
         "zh":  "這真的會讓大家很開心。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Je n\u0027ai pas postulé pour ce job parce que j\u0027ai honte de mon niveau d\u0027anglais.",
-        "zh":  "我沒有申請這份工作，因為我對我的英語水平感到羞恥。",
         "tag":  "自訂句型"
     },
     {
@@ -396,12 +392,13 @@ window.USER_PHRASES_SEED = [
         "tag":  "懶散口語 (flemme)"
     },
     {
-        "fr":  "J\u0027ai la flemme de faire des amis avec les coréens.",
+        "fr":  "J\u0027ai la flemme de me faire des amis parmi les Coréens.",
         "zh":  "我懶得跟韓國人交朋友。",
-        "tag":  "懶散口語 (flemme)"
+        "tag":  "懶散口語 (flemme)",
+        "note": "交朋友用反身動詞 se faire des amis；民族名詞（les Coréens）首字母要大寫。"
     },
     {
-        "fr":  "J\u0027ai la flemme de mémoriser les noms de plantes",
+        "fr":  "J\u0027ai la flemme de mémoriser les noms de plantes.",
         "zh":  "我懶得記植物的名稱。",
         "tag":  "懶散口語 (flemme)"
     },

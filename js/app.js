@@ -62,13 +62,18 @@
 	const App = {
 		activeTab: 'curriculum',
 		activePhase: 'all',
-		activeExamSubtab: 'reading',
+		activeExamSubtab: 'listening',
+		selectedListeningId: 'l1',
 		selectedReadingId: 'r1',
 		selectedWritingId: 'w1',
 		selectedSpeakingId: 's1',
+		selectedRescueId: 'rk1',
 		phraseTagFilter: 'all',
 		phraseSearch: '',
 		_toastTimer: null,
+		_examTimers: {},
+		_rescueInterval: null,
+		_activeSpeechRec: null,
 
 		init() {
 			Storage.load();
@@ -76,11 +81,60 @@
 
 			this.bindTopbar();
 			this.bindPhraseComposer();
+			this.bindEditModal();
 			this.updateHeaderStats();
 			this.renderCurriculum();
 			this.renderExamStudio();
 			this.renderPhrasebook();
 			this.renderSrsDashboard();
+		},
+
+		clearExamTimers() {
+			Object.keys(this._examTimers).forEach(k => {
+				clearInterval(this._examTimers[k]);
+				delete this._examTimers[k];
+			});
+			if (this._rescueInterval) {
+				clearInterval(this._rescueInterval);
+				this._rescueInterval = null;
+			}
+			if (this._activeSpeechRec) {
+				try { this._activeSpeechRec.stop(); } catch (e) {}
+				this._activeSpeechRec = null;
+			}
+		},
+
+		triggerBackupDownload() {
+			const blob = new Blob([Storage.exportBackup()], { type: 'application/json;charset=utf-8' });
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = `cap_delf_b1_backup_${new Date().toISOString().slice(0, 10)}.json`;
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			setTimeout(() => URL.revokeObjectURL(url), 500);
+			this.renderBackupBanner();
+			this.toast('💾 學習與句型備份檔已下載！');
+		},
+
+		handleBackupFileRestore(file) {
+			if (!file) return;
+			const reader = new FileReader();
+			reader.onload = () => {
+				try {
+					Storage.importBackup(reader.result);
+					this.updateHeaderStats();
+					this.renderCurriculum();
+					this.renderExamStudio();
+					this.renderPhrasebook();
+					this.renderSrsDashboard();
+					this.toast('✅ 備份已成功還原！');
+				} catch (err) {
+					this.toast('❌ 備份檔格式錯誤：' + err.message);
+				}
+			};
+			reader.readAsText(file, 'utf-8');
 		},
 
 		toast(msg) {
@@ -133,6 +187,7 @@
 			// Exam subtabs
 			document.querySelectorAll('#examSubtabBar .subtab-btn').forEach(btn => {
 				btn.addEventListener('click', () => {
+					this.clearExamTimers();
 					this.activeExamSubtab = btn.dataset.subtab;
 					document.querySelectorAll('#examSubtabBar .subtab-btn').forEach(b => b.classList.toggle('active', b === btn));
 					this.renderExamStudio();
@@ -142,6 +197,7 @@
 
 		switchTab(tabId) {
 			VoiceEngine.stop();
+			this.clearExamTimers();
 			this.activeTab = tabId;
 			document.querySelectorAll('#mainNav .nav-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
 			document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tabId}`));
@@ -150,6 +206,9 @@
 				document.getElementById('unitWorkspace').classList.add('hidden');
 				document.getElementById('curriculumOverview').classList.remove('hidden');
 				this.renderCurriculum();
+			} else if (tabId === 'exam') {
+				document.querySelectorAll('#examSubtabBar .subtab-btn').forEach(b => b.classList.toggle('active', b.dataset.subtab === this.activeExamSubtab));
+				this.renderExamStudio();
 			} else if (tabId === 'phrases') {
 				document.getElementById('phrasesPracticeView').classList.add('hidden');
 				document.getElementById('phrasesMainView').classList.remove('hidden');
@@ -171,29 +230,196 @@
 			document.getElementById('srsCountBadge').textContent = String(srsStats.due);
 		},
 
+		renderBackupBanner() {
+			const bar = document.getElementById('backupReminderBar');
+			if (!bar) return;
+			const last = Storage.state.lastBackupAt
+				? `上次備份：${new Date(Storage.state.lastBackupAt).toLocaleDateString('zh-TW')}`
+				: '尚未匯出備份';
+			bar.innerHTML = `
+				<div>
+					<strong>💾 本機儲存提醒：</strong>你的學習進度與句型本僅存在目前瀏覽器，換裝置或清資料會遺失，建議定期匯出 JSON 備份（<span class="muted">${esc(last)}</span>）。
+				</div>
+				<div class="backup-notice-actions">
+					<button type="button" class="btn btn-secondary btn-sm" id="homeExportBackupBtn">💾 匯出備份</button>
+					<label class="btn btn-ghost btn-sm file-label">
+						📂 還原備份
+						<input type="file" id="homeImportBackupInput" accept=".json" hidden>
+					</label>
+				</div>
+			`;
+			document.getElementById('homeExportBackupBtn').addEventListener('click', () => this.triggerBackupDownload());
+			document.getElementById('homeImportBackupInput').addEventListener('change', (e) => {
+				this.handleBackupFileRestore(e.target.files && e.target.files[0]);
+				e.target.value = '';
+			});
+		},
+
 		// ---------------- TAB 1: PROGRESSIVE CURRICULUM ----------------
 		renderCurriculum() {
 			this.updateHeaderStats();
+			this.renderBackupBanner();
 			const completed = Storage.state.completedUnits || {};
 			const nextUnit = ALL_UNITS.find(u => !completed[u.id]) || ALL_UNITS[ALL_UNITS.length - 1];
 			const dueCount = Storage.getAllSrsStats().due;
+			const daily = Storage.getDailyState();
+			const skills = Storage.state.skills || { listening: 0, speaking: 0, reading: 0, writing: 0 };
 
 			// Hero Recommendation Card
 			const hero = document.getElementById('heroRecommendation');
+			const doneSteps = [daily.dialogueDone, daily.speakingDone, daily.writingDone].filter(Boolean).length;
 			hero.innerHTML = `
 				<div>
-					<div class="hero-kicker">今日推薦學習・預計 8–10 分鐘</div>
-					<h2>第 ${nextUnit.num} 單元：${esc(nextUnit.title)}</h2>
-					<p>${esc(nextUnit.level)}｜${esc(nextUnit.goal)}</p>
+					<div class="hero-kicker">今日固定實戰流程・已完成 ${doneSteps}/3 步（預計 10 分鐘）</div>
+					<h2>今日主軸：第 ${nextUnit.num} 單元《${esc(nextUnit.title)}》</h2>
+					<p>跟讀 1 段對話 → 限時說滿 1 分鐘 → 用本單元文法寫 3 句並自查（${esc(nextUnit.level)}）</p>
 				</div>
 				<div class="hero-actions">
-					<button type="button" class="btn btn-primary" id="heroStartUnitBtn">🚀 開始今日單元</button>
-					${dueCount > 0 ? `<button type="button" class="btn btn-secondary" id="heroStartSrsBtn">🔄 先複習到期 ${dueCount} 題</button>` : ''}
+					<button type="button" class="btn btn-primary" id="heroStartFlowBtn">🚀 開始今日流程</button>
+					<button type="button" class="btn btn-secondary" id="heroStartUnitBtn">📖 直接進單元 ${nextUnit.num}</button>
+					${dueCount > 0 ? `<button type="button" class="btn btn-secondary" id="heroStartSrsBtn">🔄 待複習 ${dueCount} 題</button>` : ''}
 				</div>
 			`;
+			document.getElementById('heroStartFlowBtn').addEventListener('click', () => {
+				if (!daily.dialogueDone) {
+					this.openUnitLesson(nextUnit.id, { focusDialogue: true });
+				} else if (!daily.speakingDone) {
+					this.activeExamSubtab = 'rescue';
+					this.switchTab('exam');
+				} else {
+					const el = document.getElementById('dailyWriteBox');
+					if (el) { el.classList.remove('hidden'); el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+				}
+			});
 			document.getElementById('heroStartUnitBtn').addEventListener('click', () => this.openUnitLesson(nextUnit.id));
 			const srsBtn = document.getElementById('heroStartSrsBtn');
 			if (srsBtn) srsBtn.addEventListener('click', () => { this.switchTab('srs'); this.startSrsSession(); });
+
+			// Daily 3-Step Routine + 4-Skill Progress Dashboard
+			const dailySec = document.getElementById('dailyFlowSection');
+			const skillMeta = [
+				{ key: 'listening', icon: '🎧', label: '聽力', goal: 20 },
+				{ key: 'speaking',  icon: '🗣️', label: '口說', goal: 15 },
+				{ key: 'reading',   icon: '📰', label: '閱讀', goal: 12 },
+				{ key: 'writing',   icon: '✍️', label: '寫作', goal: 12 }
+			];
+			const accents = (window.DELF_B1_EXAM && window.DELF_B1_EXAM.writingTools.accents) || ['à','é','è','ê','ç','ô','ù','œ'];
+			dailySec.innerHTML = `
+				<div class="daily-panel">
+					<div class="daily-panel-head">
+						<h3>📊 聽、說、讀、寫四項實戰進度</h3>
+						<span class="muted small">單元完成：${Object.keys(completed).length} / ${ALL_UNITS.length}</span>
+					</div>
+					<div class="skills-grid">
+						${skillMeta.map(s => {
+							const val = skills[s.key] || 0;
+							const pct = Math.min(100, Math.round((val / s.goal) * 100));
+							return `
+								<div class="skill-box">
+									<div class="skill-box-top">
+										<span>${s.icon} ${s.label}</span>
+										<span>${val} 次</span>
+									</div>
+									<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+								</div>
+							`;
+						}).join('')}
+					</div>
+
+					<div class="daily-panel-head" style="margin-top:4px;">
+						<h3>🗓️ 今日三步驟練習（針對說寫加強）</h3>
+						<span class="small" style="color:var(--navy);font-weight:700;">今日主題：${esc(nextUnit.title)}</span>
+					</div>
+					<div class="daily-steps-grid">
+						<div class="daily-step-card ${daily.dialogueDone ? 'is-done' : ''}">
+							<div>
+								<div class="daily-step-title">${daily.dialogueDone ? '✅' : '①'} 跟讀 1 段生活對話</div>
+								<p class="daily-step-desc">聽讀第 ${nextUnit.num} 單元的 6 句法文情境對話，大聲模仿語調。</p>
+							</div>
+							<button type="button" class="btn btn-secondary btn-sm" id="dailyStep1Btn">${daily.dialogueDone ? '再跟讀一次' : '🎧 前往跟讀對話'}</button>
+						</div>
+						<div class="daily-step-card ${daily.speakingDone ? 'is-done' : ''}">
+							<div>
+								<div class="daily-step-title">${daily.speakingDone ? '✅' : '②'} 限時開口說 1 分鐘</div>
+								<p class="daily-step-desc">30 秒內開口、說滿 60 秒！卡住只用「卡住急救句」撐過去。</p>
+							</div>
+							<button type="button" class="btn btn-secondary btn-sm" id="dailyStep2Btn">${daily.speakingDone ? '再練一輪口說' : '🆘 進入限時口說'}</button>
+						</div>
+						<div class="daily-step-card ${daily.writingDone ? 'is-done' : ''}">
+							<div>
+								<div class="daily-step-title">${daily.writingDone ? '✅' : '③'} 用本單元文法寫 3 句</div>
+								<p class="daily-step-desc">結合「${esc(nextUnit.frTitle)}」寫 3 句法文並用結構健檢自查。</p>
+							</div>
+							<button type="button" class="btn btn-secondary btn-sm" id="dailyStep3Btn">${daily.writingDone ? '檢視／修改 3 句' : '✍️ 展開 3 句寫作框'}</button>
+						</div>
+					</div>
+
+					<div id="dailyWriteBox" class="hidden" style="margin-top:14px;padding-top:14px;border-top:1px dashed var(--border);">
+						<div class="small" style="font-weight:700;color:var(--navy);margin-bottom:4px;">✍️ 今日文法造句（寫 3 句法文，每行一句）：</div>
+						<div class="small muted" style="margin-bottom:8px;">文法提示：${esc(nextUnit.lesson.grammar.split('\n')[0])}</div>
+						<div class="mini-accent-bar" id="dailyWriteAccents">
+							${accents.slice(0, 14).map(ch => `<button type="button" class="accent-key" data-ch="${esc(ch)}">${esc(ch)}</button>`).join('')}
+						</div>
+						<textarea class="writing-textarea" id="dailyWriteTextarea" style="min-height:110px;" placeholder="例句 1：D'habitude, ...\n例句 2：...\n例句 3：...">${esc(daily.dailyWritingDraft || '')}</textarea>
+						<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+							<button type="button" class="btn btn-primary btn-sm" id="checkDailyWriteBtn">🔍 結構健檢並完成步驟 ③</button>
+							<button type="button" class="btn btn-secondary btn-sm" id="speakDailyWriteBtn">🔊 朗讀我寫的 3 句</button>
+						</div>
+						<div id="dailyWriteReport"></div>
+					</div>
+				</div>
+			`;
+
+			document.getElementById('dailyStep1Btn').addEventListener('click', () => this.openUnitLesson(nextUnit.id, { focusDialogue: true }));
+			document.getElementById('dailyStep2Btn').addEventListener('click', () => {
+				this.activeExamSubtab = 'rescue';
+				this.switchTab('exam');
+			});
+			document.getElementById('dailyStep3Btn').addEventListener('click', () => {
+				document.getElementById('dailyWriteBox').classList.toggle('hidden');
+			});
+
+			const dTa = document.getElementById('dailyWriteTextarea');
+			dailySec.querySelectorAll('#dailyWriteAccents .accent-key').forEach(k => {
+				k.addEventListener('click', () => insertAtCursor(dTa, k.dataset.ch));
+			});
+			dTa.addEventListener('input', () => {
+				const d = Storage.getDailyState();
+				d.dailyWritingDraft = dTa.value;
+				Storage.save();
+			});
+			document.getElementById('speakDailyWriteBtn').addEventListener('click', () => {
+				if (!dTa.value.trim()) { this.toast('請先寫下至少 1 句法文！'); return; }
+				VoiceEngine.speak(dTa.value);
+			});
+			document.getElementById('checkDailyWriteBtn').addEventListener('click', () => {
+				const raw = dTa.value.trim();
+				const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+				const sentences = lines.length >= 3 ? lines : raw.split(/[.!?]+/).map(s => s.trim()).filter(Boolean);
+				const words = countFrenchWords(raw);
+				const hasPunct = /[.!?]/.test(raw);
+				const hasConnector = /(parce que|mais|donc|cependant|d'habitude|souvent|parfois|puis|ensuite|alors|bien que|si |pour |car |de plus|en effet)/i.test(raw);
+				const tips = [
+					sentences.length >= 3
+						? `✅ 已寫滿 ${sentences.length} 句（共 ${words} 個法文字）！`
+						: `⚠️ 目前偵測到 ${sentences.length} 句，建議補滿 3 句（每行一句或以句號分隔）。`,
+					hasPunct ? '✅ 有使用句點／標點符號收尾。' : '💡 記得每句法文句首大寫、句尾加句號或問號！',
+					hasConnector ? '✅ 有用到時間副詞或邏輯連接詞，句子更自然！' : '💡 試著加一個頻率副詞或連接詞（d\'habitude / souvent / parce que / mais / donc）！'
+				];
+				document.getElementById('dailyWriteReport').innerHTML = `
+					<div class="checker-report">
+						<strong>🔍 今日 3 句寫作健檢：</strong>
+						<ul class="checker-list">${tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+					</div>
+				`;
+				if (sentences.length >= 3 && words >= 12) {
+					Storage.markDailyStep('writingDone');
+					Storage.recordSkill('writing', 1);
+					Storage.touchStreak(true);
+					this.updateHeaderStats();
+					this.toast('🎉 今日步驟 ③ 寫作完成！');
+				}
+			});
 
 			// Phase filter pills
 			const bar = document.getElementById('phaseFilterBar');
@@ -248,7 +474,7 @@
 			});
 		},
 
-		openUnitLesson(unitId) {
+		openUnitLesson(unitId, opts = {}) {
 			const unit = ALL_UNITS.find(u => u.id === unitId);
 			if (!unit) return;
 			VoiceEngine.stop();
@@ -330,7 +556,16 @@
 			document.getElementById('playFullDlgBtn').addEventListener('click', () => {
 				const fullText = unit.lesson.dialogue.map(l => l.fr).join(' ... ');
 				VoiceEngine.speak(fullText);
+				Storage.markDailyStep('dialogueDone');
+				Storage.recordSkill('listening', 1);
+				Storage.recordSkill('speaking', 1);
+				this.toast('🎧 已記錄今日步驟 ① 對話跟讀！跟著一起唸出來吧');
 			});
+
+			if (opts && opts.focusDialogue) {
+				const dlgHeading = document.getElementById('playFullDlgBtn');
+				if (dlgHeading) setTimeout(() => dlgHeading.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+			}
 
 			document.getElementById('startUnitQuizBtn').addEventListener('click', () => {
 				this.runQuizSession({
@@ -393,7 +628,9 @@
 					listen: '🎧 純聽力盲測',
 					choice: '🧩 文法與語境選擇',
 					order: '🧱 法文句型重組',
-					dictation: '⌨️ 聽寫與拼字練習'
+					dictation: '⌨️ 聽寫與拼字練習',
+					cloze: '🧩 關鍵字空格填空',
+					reverse: '✍️ 中翻法反向輸出'
 				};
 
 				let bodyHtml = '';
@@ -430,14 +667,18 @@
 							<button type="button" class="btn btn-ghost" id="revealOrderBtn">看答案</button>
 						</div>
 					`;
-				} else if (q.type === 'dictation') {
+				} else if (q.type === 'dictation' || q.type === 'cloze' || q.type === 'reverse') {
 					const accents = (window.DELF_B1_EXAM && window.DELF_B1_EXAM.writingTools.accents) || ['à','é','è','ê','ç','ô','ù','œ'];
+					const isCloze = q.type === 'cloze';
+					const isReverse = q.type === 'reverse';
 					bodyHtml = `
+						${isCloze ? `<div class="passage-text" style="margin:0 0 12px;font-weight:700;color:var(--navy);">${esc(q.masked)}</div>` : ''}
+						${isReverse ? `<div class="passage-text" style="margin:0 0 12px;font-weight:700;color:var(--navy);">🇹🇼 ${esc(q.zh)}</div>` : ''}
 						<div style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;">
-							<button type="button" class="btn btn-secondary btn-sm" id="playDictBtn">🔊 聽法文發音</button>
+							<button type="button" class="btn btn-secondary btn-sm" id="playDictBtn">🔊 ${isReverse ? '聽發音提示' : '聽法文發音'}</button>
 							<button type="button" class="btn btn-ghost btn-sm" id="slowDictBtn">🐢 慢速 0.7x</button>
 						</div>
-						<input type="text" class="dictation-input" id="dictInput" placeholder="輸入法文句子..." autocomplete="off">
+						<input type="text" class="dictation-input" id="dictInput" placeholder="${isCloze ? '輸入空格中缺少的法文單字...' : '輸入完整的法文句子...'}" autocomplete="off">
 						<div class="mini-accent-bar" id="dictAccents">
 							${accents.map(ch => `<button type="button" class="accent-key" data-ch="${esc(ch)}">${esc(ch)}</button>`).join('')}
 						</div>
@@ -469,6 +710,8 @@
 					if (isCorrect) correctCount++;
 					Storage.touchStreak(isCorrect);
 					Storage.recordSrsResult({ fr: q.fr, zh: q.zh, tip: q.tip, unitId: unitId || q.unitId }, isCorrect);
+					if (q.type === 'listen') Storage.recordSkill('listening', 1);
+					else if (q.type === 'dictation' || q.type === 'cloze' || q.type === 'reverse') Storage.recordSkill('writing', 1);
 					self.updateHeaderStats();
 
 					// Play French audio on reveal if autoPlay on
@@ -606,8 +849,8 @@
 						lockOrderControls();
 						showResult(false, '查看正解');
 					});
-				} else if (q.type === 'dictation') {
-					if (VoiceEngine.autoPlay) VoiceEngine.speak(q.fr);
+				} else if (q.type === 'dictation' || q.type === 'cloze' || q.type === 'reverse') {
+					if (q.type === 'dictation' && VoiceEngine.autoPlay) VoiceEngine.speak(q.fr);
 					const inp = document.getElementById('dictInput');
 					document.getElementById('playDictBtn').addEventListener('click', () => VoiceEngine.speak(q.fr));
 					document.getElementById('slowDictBtn').addEventListener('click', () => VoiceEngine.speak(q.fr, { rate: 0.7 }));
@@ -635,13 +878,179 @@
 			renderQuestion();
 		},
 
+		mountCountdownTimer(timerKey, secondsTotal, clockId, toggleId, resetId) {
+			let remaining = secondsTotal;
+			let running = false;
+			const fmt = (sec) => {
+				const m = String(Math.floor(sec / 60)).padStart(2, '0');
+				const s = String(sec % 60).padStart(2, '0');
+				return `${m}:${s}`;
+			};
+			const renderClock = () => {
+				const el = document.getElementById(clockId);
+				if (!el) return;
+				el.textContent = fmt(remaining);
+				el.classList.toggle('is-urgent', remaining <= 300);
+			};
+			renderClock();
+			const toggleBtn = document.getElementById(toggleId);
+			const resetBtn = document.getElementById(resetId);
+			if (toggleBtn) {
+				toggleBtn.addEventListener('click', () => {
+					if (running) {
+						running = false;
+						clearInterval(this._examTimers[timerKey]);
+						delete this._examTimers[timerKey];
+						toggleBtn.textContent = '▶️ 繼續計時';
+					} else {
+						if (remaining <= 0) remaining = secondsTotal;
+						running = true;
+						toggleBtn.textContent = '⏸️ 暫停';
+						this._examTimers[timerKey] = setInterval(() => {
+							remaining = Math.max(0, remaining - 1);
+							renderClock();
+							if (remaining === 0) {
+								running = false;
+								clearInterval(this._examTimers[timerKey]);
+								delete this._examTimers[timerKey];
+								toggleBtn.textContent = '▶️ 重新計時';
+								this.toast('⏰ DELF B1 計時結束！檢視一下作答結果吧');
+							}
+						}, 1000);
+					}
+				});
+			}
+			if (resetBtn) {
+				resetBtn.addEventListener('click', () => {
+					running = false;
+					clearInterval(this._examTimers[timerKey]);
+					delete this._examTimers[timerKey];
+					remaining = secondsTotal;
+					renderClock();
+					if (toggleBtn) toggleBtn.textContent = '▶️ 開始計時';
+				});
+			}
+		},
+
 		// ---------------- TAB 2: DELF B1 EXAM STUDIO ----------------
 		renderExamStudio() {
+			this.clearExamTimers();
 			const box = document.getElementById('examContent');
 			const exam = window.DELF_B1_EXAM;
 			if (!exam) return;
 
-			if (this.activeExamSubtab === 'reading') {
+			if (this.activeExamSubtab === 'listening') {
+				const list = exam.listening || [];
+				const current = list.find(l => l.id === this.selectedListeningId) || list[0];
+				if (!current) return;
+				this.selectedListeningId = current.id;
+				let playCount = 0;
+
+				box.innerHTML = `
+					<div class="exam-layout">
+						<div class="exam-sidebar">
+							${list.map(l => `
+								<button type="button" class="exam-item-btn ${l.id === current.id ? 'active' : ''}" data-lid="${l.id}">
+									<span class="exam-item-tag">${esc(l.tag)}</span>
+									<span class="exam-item-title">${esc(l.title)}</span>
+								</button>
+							`).join('')}
+						</div>
+						<div class="card">
+							<div class="exam-timer-bar">
+								<div>
+									<strong>⏱️ DELF B1 聽力計時（總測驗約 25 分鐘）</strong>
+									<div class="small muted">${esc(current.durationNote)}</div>
+								</div>
+								<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+									<span class="exam-timer-clock" id="listenTimerClock">25:00</span>
+									<button type="button" class="btn btn-secondary btn-sm" id="listenTimerToggle">▶️ 開始計時</button>
+									<button type="button" class="btn btn-ghost btn-sm" id="listenTimerReset">重設</button>
+								</div>
+							</div>
+
+							<span class="level-tag lv-b1">${esc(current.tag)}</span>
+							<h2 style="margin:6px 0 10px;color:var(--navy);font-size:1.22rem;">${esc(current.title)}</h2>
+
+							<div class="listen-box" style="text-align:left;">
+								<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+									<button type="button" class="btn btn-primary btn-sm" id="playListeningAudioBtn">🔊 播放完整音檔（已播 <span id="listenPlayCnt">0</span>/2 次）</button>
+									<button type="button" class="btn btn-secondary btn-sm" id="slowListeningAudioBtn">🐢 慢速 0.8x</button>
+									<button type="button" class="btn btn-ghost btn-sm" id="stopListeningAudioBtn">⏹️ 停止</button>
+									<button type="button" class="btn btn-ghost btn-sm" id="toggleTranscriptBtn">📄 顯示法文逐字稿</button>
+								</div>
+								<div id="listeningTranscriptBox" class="passage-text hidden" style="margin-top:12px;">${esc(current.transcript)}</div>
+							</div>
+
+							<details style="margin-bottom:14px;">
+								<summary style="cursor:pointer;font-weight:700;color:var(--navy);">🔑 展開本篇關鍵生字（${current.vocab.length} 個）</summary>
+								<div class="vocab-chips">
+									${current.vocab.map(v => `<span class="vocab-chip"><strong>${esc(v.fr)}</strong> — ${esc(v.zh)}</span>`).join('')}
+								</div>
+							</details>
+
+							<h3 style="margin:12px 0 10px;color:var(--navy);font-size:1rem;">📝 聽力理解測驗（答錯會自動進入錯題複習）</h3>
+							<div id="listeningQuestions">
+								${current.questions.map((q, qi) => `
+									<div style="margin-bottom:16px;padding-bottom:14px;border-bottom:1px dashed var(--border);" data-lqi="${qi}">
+										<p style="font-weight:700;margin:0 0 8px;">${qi + 1}. ${esc(q.q)}</p>
+										<div class="options-stack">
+											${q.options.map(opt => `<button type="button" class="opt-btn" data-lopt="${esc(opt)}">${esc(opt)}</button>`).join('')}
+										</div>
+										<div class="reading-fb small" style="margin-top:8px;"></div>
+									</div>
+								`).join('')}
+							</div>
+						</div>
+					</div>
+				`;
+
+				this.mountCountdownTimer('listening', 25 * 60, 'listenTimerClock', 'listenTimerToggle', 'listenTimerReset');
+
+				box.querySelectorAll('[data-lid]').forEach(b => {
+					b.addEventListener('click', () => { VoiceEngine.stop(); this.selectedListeningId = b.dataset.lid; this.renderExamStudio(); });
+				});
+				const spokenText = current.transcript.replace(/^[^:\n]+:\s*/gm, '');
+				document.getElementById('playListeningAudioBtn').addEventListener('click', () => {
+					playCount++;
+					const c = document.getElementById('listenPlayCnt');
+					if (c) c.textContent = String(playCount);
+					VoiceEngine.speak(spokenText);
+				});
+				document.getElementById('slowListeningAudioBtn').addEventListener('click', () => VoiceEngine.speak(spokenText, { rate: 0.8 }));
+				document.getElementById('stopListeningAudioBtn').addEventListener('click', () => VoiceEngine.stop());
+				document.getElementById('toggleTranscriptBtn').addEventListener('click', (e) => {
+					const tr = document.getElementById('listeningTranscriptBox');
+					const hidden = tr.classList.toggle('hidden');
+					e.target.textContent = hidden ? '📄 顯示法文逐字稿' : '📄 隱藏法文逐字稿';
+				});
+
+				box.querySelectorAll('[data-lqi]').forEach(qDiv => {
+					const qi = Number(qDiv.dataset.lqi);
+					const qObj = current.questions[qi];
+					const fb = qDiv.querySelector('.reading-fb');
+					qDiv.querySelectorAll('.opt-btn').forEach(btn => {
+						btn.addEventListener('click', () => {
+							const ok = btn.dataset.lopt === qObj.answer;
+							qDiv.querySelectorAll('.opt-btn').forEach(b => {
+								b.disabled = true;
+								if (b.dataset.lopt === qObj.answer) b.classList.add('is-correct');
+								else if (b === btn && !ok) b.classList.add('is-wrong');
+							});
+							fb.innerHTML = `<span style="color:${ok ? 'var(--green)' : 'var(--red)'};font-weight:700;">${ok ? '✅ 正確！' : '❌ 答錯已加入錯題複習：'}</span> ${esc(qObj.tip)}`;
+							Storage.recordSrsResult({
+								fr: qObj.frKey || `${current.title} (${qi + 1})`,
+								zh: `${qObj.q} → ${qObj.answer}`,
+								tip: qObj.tip,
+								unitId: current.id
+							}, ok);
+							Storage.recordSkill('listening', 1);
+							Storage.touchStreak(ok);
+							this.updateHeaderStats();
+						});
+					});
+				});
+			} else if (this.activeExamSubtab === 'reading') {
 				const list = exam.reading;
 				const current = list.find(r => r.id === this.selectedReadingId) || list[0];
 				this.selectedReadingId = current.id;
@@ -657,6 +1066,18 @@
 							`).join('')}
 						</div>
 						<div class="card">
+							<div class="exam-timer-bar">
+								<div>
+									<strong>⏱️ DELF B1 閱讀真實計時（45 分鐘）</strong>
+									<div class="small muted">答錯的題目會自動送進「🔄 錯題複習（SRS）」</div>
+								</div>
+								<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+									<span class="exam-timer-clock" id="readingTimerClock">45:00</span>
+									<button type="button" class="btn btn-secondary btn-sm" id="readingTimerToggle">▶️ 開始計時</button>
+									<button type="button" class="btn btn-ghost btn-sm" id="readingTimerReset">重設</button>
+								</div>
+							</div>
+
 							<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
 								<div>
 									<span class="level-tag lv-b1">${esc(current.tag)}</span>
@@ -687,6 +1108,8 @@
 					</div>
 				`;
 
+				this.mountCountdownTimer('reading', 45 * 60, 'readingTimerClock', 'readingTimerToggle', 'readingTimerReset');
+
 				box.querySelectorAll('[data-rid]').forEach(b => {
 					b.addEventListener('click', () => { this.selectedReadingId = b.dataset.rid; this.renderExamStudio(); });
 				});
@@ -703,7 +1126,14 @@
 								if (b.dataset.ropt === qObj.answer) b.classList.add('is-correct');
 								else if (b === btn && !ok) b.classList.add('is-wrong');
 							});
-							fb.innerHTML = `<span style="color:${ok ? 'var(--green)' : 'var(--red)'};font-weight:700;">${ok ? '✅ 正確！' : '❌ 答案不同：'}</span> ${esc(qObj.tip)}`;
+							fb.innerHTML = `<span style="color:${ok ? 'var(--green)' : 'var(--red)'};font-weight:700;">${ok ? '✅ 正確！' : '❌ 答錯已加入錯題複習：'}</span> ${esc(qObj.tip)}`;
+							Storage.recordSrsResult({
+								fr: qObj.frKey || `${current.title} (${qi + 1})`,
+								zh: `${qObj.q} → ${qObj.answer}`,
+								tip: qObj.tip,
+								unitId: current.id
+							}, ok);
+							Storage.recordSkill('reading', 1);
 							Storage.touchStreak(ok);
 							this.updateHeaderStats();
 						});
@@ -714,6 +1144,8 @@
 				const current = list.find(w => w.id === this.selectedWritingId) || list[0];
 				this.selectedWritingId = current.id;
 				const savedDraft = (Storage.state.writingDrafts[current.id] && Storage.state.writingDrafts[current.id].text) || '';
+				const isMasc = Storage.state.speakingGender === 'm';
+				const activeModel = (isMasc && current.modelEssayMasc) ? current.modelEssayMasc : current.modelEssay;
 
 				box.innerHTML = `
 					<div class="exam-layout">
@@ -726,6 +1158,18 @@
 							`).join('')}
 						</div>
 						<div class="card">
+							<div class="exam-timer-bar">
+								<div>
+									<strong>⏱️ DELF B1 寫作真實計時（45 分鐘｜目標 160–180 字）</strong>
+									<div class="small muted">建議：審題大綱 5 分鐘 → 寫作 30 分鐘 → 檢查性數時態 10 分鐘</div>
+								</div>
+								<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+									<span class="exam-timer-clock" id="writingTimerClock">45:00</span>
+									<button type="button" class="btn btn-secondary btn-sm" id="writingTimerToggle">▶️ 開始計時</button>
+									<button type="button" class="btn btn-ghost btn-sm" id="writingTimerReset">重設</button>
+								</div>
+							</div>
+
 							<span class="level-tag lv-b1">${esc(current.type)}</span>
 							<h2 style="margin:6px 0 8px;color:var(--navy);font-size:1.2rem;">${esc(current.title)}</h2>
 							<div class="passage-text" style="margin-bottom:8px;"><strong>Sujet :</strong> ${esc(current.prompt)}</div>
@@ -747,7 +1191,7 @@
 							</div>
 
 							<div class="word-meter">
-								<span>目前字數：<strong id="writingWordCount">0</strong> mots（目標：${current.targetMin}–${current.targetMax} mots）</span>
+								<span>目前字數：<strong id="writingWordCount">0</strong> 字（統一目標：160–180 字）</span>
 								<span id="writingWordStatus" class="small muted"></span>
 							</div>
 							<div class="progress-track" style="margin-bottom:10px;"><div class="progress-fill" id="writingWordBar" style="width:0%"></div></div>
@@ -764,17 +1208,36 @@
 							<div id="modelEssayBox" class="hidden" style="margin-top:16px;">
 								<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
 									<h3 style="margin:0;color:var(--navy);font-size:1rem;">🌟 DELF B1 高分範文對照</h3>
-									<button type="button" class="speak-btn" id="speakModelBtn">🔊 朗讀範文</button>
+									<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+										${current.modelEssayMasc ? `
+											<div class="gender-toggle-bar">
+												<button type="button" class="gender-btn ${!isMasc ? 'active' : ''}" data-wg="f">女性視角</button>
+												<button type="button" class="gender-btn ${isMasc ? 'active' : ''}" data-wg="m">男性視角</button>
+											</div>
+										` : ''}
+										<button type="button" class="speak-btn" id="speakModelBtn">🔊 朗讀範文</button>
+									</div>
 								</div>
-								<div class="passage-text">${esc(current.modelEssay)}</div>
+								<div class="passage-text">${esc(activeModel)}</div>
 								<p class="small muted">${esc(current.modelZh)}</p>
 							</div>
 						</div>
 					</div>
 				`;
 
+				this.mountCountdownTimer('writing', 45 * 60, 'writingTimerClock', 'writingTimerToggle', 'writingTimerReset');
+
 				box.querySelectorAll('[data-wid]').forEach(b => {
 					b.addEventListener('click', () => { this.selectedWritingId = b.dataset.wid; this.renderExamStudio(); });
+				});
+				box.querySelectorAll('[data-wg]').forEach(b => {
+					b.addEventListener('click', () => {
+						Storage.state.speakingGender = b.dataset.wg;
+						Storage.save();
+						this.renderExamStudio();
+						const mb = document.getElementById('modelEssayBox');
+						if (mb) mb.classList.remove('hidden');
+					});
 				});
 
 				const ta = document.getElementById('writingTextarea');
@@ -788,9 +1251,9 @@
 					const pct = Math.min(100, Math.round((cnt / current.targetMin) * 100));
 					wbEl.style.width = `${pct}%`;
 					if (cnt === 0) { wsEl.textContent = '開始寫作吧！'; wbEl.style.background = 'var(--navy)'; }
-					else if (cnt < current.targetMin) { wsEl.textContent = `還差 ${current.targetMin - cnt} 字達 B1 最低門檻`; wbEl.style.background = 'var(--gold)'; }
-					else if (cnt <= 220) { wsEl.textContent = '✅ 字數達到 DELF B1 黃金區間！'; wbEl.style.background = 'var(--green)'; }
-					else { wsEl.textContent = '✨ 字數充足，記得檢查文法精準度！'; wbEl.style.background = 'var(--navy)'; }
+					else if (cnt < current.targetMin) { wsEl.textContent = `還差 ${current.targetMin - cnt} 字達 160 字門檻`; wbEl.style.background = 'var(--gold)'; }
+					else if (cnt <= current.targetMax) { wsEl.textContent = '✅ 完美落在 160–180 字黃金區間！'; wbEl.style.background = 'var(--green)'; }
+					else { wsEl.textContent = '✨ 超過 180 字，記得精簡並檢查文法準確度！'; wbEl.style.background = 'var(--navy)'; }
 				};
 				refreshWordMeter();
 
@@ -816,7 +1279,7 @@
 				document.getElementById('toggleModelEssayBtn').addEventListener('click', () => {
 					document.getElementById('modelEssayBox').classList.toggle('hidden');
 				});
-				document.getElementById('speakModelBtn').addEventListener('click', () => VoiceEngine.speak(current.modelEssay));
+				document.getElementById('speakModelBtn').addEventListener('click', () => VoiceEngine.speak(activeModel));
 
 				document.getElementById('runWritingCheckBtn').addEventListener('click', () => {
 					const txt = ta.value.trim();
@@ -831,8 +1294,8 @@
 
 					const tips = [];
 					tips.push(words >= current.targetMin
-						? `✅ 字數達標（${words} 字 ≥ ${current.targetMin} 字）`
-						: `⚠️ 字數不足：目前 ${words} 字，DELF B1 規定至少 ${current.targetMin} 字（建議補上具體例子或建議）`);
+						? `✅ 字數達標（${words} 字，目標 160–180 字）`
+						: `⚠️ 字數不足：目前 ${words} 字，目標為 160–180 字（建議補上具體例子或建議）`);
 					tips.push(paras >= 3
 						? `✅ 段落分明（共 ${paras} 段），版面清楚好讀`
 						: `💡 建議空行分成 3–4 段（開場 → 論點／建議 → 結語），考官更容易給結構分`);
@@ -852,12 +1315,20 @@
 							<ul class="checker-list">${tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul>
 						</div>
 					`;
+					if (words >= 30) {
+						Storage.recordSkill('writing', 1);
+						Storage.touchStreak(true);
+						this.updateHeaderStats();
+					}
 				});
-			} else {
-				// SPEAKING
+			} else if (this.activeExamSubtab === 'speaking') {
 				const list = exam.speaking;
 				const current = list.find(s => s.id === this.selectedSpeakingId) || list[0];
 				this.selectedSpeakingId = current.id;
+				const isMasc = Storage.state.speakingGender === 'm';
+				const activeKeyPhrases = (isMasc && current.keyPhrasesMasc) ? current.keyPhrasesMasc : current.keyPhrases;
+				const activeModel = (isMasc && current.modelAnswerMasc) ? current.modelAnswerMasc : current.modelAnswer;
+				const savedCustom = (Storage.state.speakingDrafts && Storage.state.speakingDrafts[current.id] && Storage.state.speakingDrafts[current.id].text) || '';
 
 				box.innerHTML = `
 					<div class="exam-layout">
@@ -870,7 +1341,16 @@
 							`).join('')}
 						</div>
 						<div class="card">
-							<span class="level-tag lv-b1">${esc(current.part)}</span>
+							<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+								<span class="level-tag lv-b1">${esc(current.part)}</span>
+								<div style="display:flex;align-items:center;gap:6px;">
+									<span class="small muted">範答人稱：</span>
+									<div class="gender-toggle-bar">
+										<button type="button" class="gender-btn ${!isMasc ? 'active' : ''}" data-sg="f">女性（預設）</button>
+										<button type="button" class="gender-btn ${isMasc ? 'active' : ''}" data-sg="m">男性</button>
+									</div>
+								</div>
+							</div>
 							<h2 style="margin:6px 0 8px;color:var(--navy);font-size:1.2rem;">${esc(current.title)}</h2>
 							<div class="passage-text" style="margin-bottom:8px;">
 								${esc(current.prompt)}
@@ -885,18 +1365,27 @@
 
 							<h3 style="margin:0 0 6px;color:var(--navy);font-size:0.98rem;">🔑 必背萬用開口句（點擊聽發音）</h3>
 							<div class="vocab-chips">
-								${current.keyPhrases.map((kp, i) => `<button type="button" class="connector-chip" data-spk-kp="${i}">🔊 ${esc(kp)}</button>`).join('')}
+								${activeKeyPhrases.map((kp, i) => `<button type="button" class="connector-chip" data-spk-kp="${i}">🔊 ${esc(kp)}</button>`).join('')}
 							</div>
 
-							<div style="margin-top:14px;">
+							<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
 								<button type="button" class="btn btn-primary btn-sm" id="toggleSpModelBtn">🎙️ 展開範答與跟讀（Shadowing）</button>
+								<button type="button" class="btn btn-secondary btn-sm" id="copyModelToCustomBtn">✏️ 複製範答改寫成我的版本</button>
 							</div>
 							<div id="spModelBox" class="hidden" style="margin-top:12px;">
 								<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
 									<button type="button" class="btn btn-secondary btn-sm" id="playSpModelBtn">🔊 正常語速跟讀</button>
 									<button type="button" class="btn btn-ghost btn-sm" id="slowSpModelBtn">🐢 慢速 0.75x 跟讀</button>
 								</div>
-								<div class="passage-text">${esc(current.modelAnswer)}</div>
+								<div class="passage-text">${esc(activeModel)}</div>
+							</div>
+
+							<div style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--border);">
+								<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+									<strong class="small" style="color:var(--navy);">📝 我的個人改寫講稿（自動存檔，可自行調整性別與背景）</strong>
+									<button type="button" class="speak-btn" id="speakCustomSpBtn">🔊 朗讀我的版本</button>
+								</div>
+								<textarea class="writing-textarea" id="customSpeakingDraft" style="min-height:110px;" placeholder="把範答改寫成你自己的真實經歷、名字與性別（例如 je suis arrivé / je suis convaincu）...">${esc(savedCustom)}</textarea>
 							</div>
 						</div>
 					</div>
@@ -905,15 +1394,203 @@
 				box.querySelectorAll('[data-sid]').forEach(b => {
 					b.addEventListener('click', () => { this.selectedSpeakingId = b.dataset.sid; this.renderExamStudio(); });
 				});
+				box.querySelectorAll('[data-sg]').forEach(b => {
+					b.addEventListener('click', () => {
+						Storage.state.speakingGender = b.dataset.sg;
+						Storage.save();
+						this.renderExamStudio();
+					});
+				});
 				document.getElementById('speakSpPromptBtn').addEventListener('click', () => VoiceEngine.speak(current.prompt));
 				box.querySelectorAll('[data-spk-kp]').forEach(b => {
-					b.addEventListener('click', () => VoiceEngine.speak(current.keyPhrases[Number(b.dataset.spkKp)]));
+					b.addEventListener('click', () => VoiceEngine.speak(activeKeyPhrases[Number(b.dataset.spkKp)]));
 				});
 				document.getElementById('toggleSpModelBtn').addEventListener('click', () => {
 					document.getElementById('spModelBox').classList.toggle('hidden');
 				});
-				document.getElementById('playSpModelBtn').addEventListener('click', () => VoiceEngine.speak(current.modelAnswer));
-				document.getElementById('slowSpModelBtn').addEventListener('click', () => VoiceEngine.speak(current.modelAnswer, { rate: 0.75 }));
+				document.getElementById('playSpModelBtn').addEventListener('click', () => {
+					VoiceEngine.speak(activeModel);
+					Storage.recordSkill('speaking', 1);
+				});
+				document.getElementById('slowSpModelBtn').addEventListener('click', () => {
+					VoiceEngine.speak(activeModel, { rate: 0.75 });
+					Storage.recordSkill('speaking', 1);
+				});
+				const customTa = document.getElementById('customSpeakingDraft');
+				customTa.addEventListener('input', () => Storage.saveSpeakingDraft(current.id, customTa.value));
+				document.getElementById('copyModelToCustomBtn').addEventListener('click', () => {
+					customTa.value = activeModel;
+					Storage.saveSpeakingDraft(current.id, activeModel);
+					customTa.focus();
+					this.toast('✏️ 已複製範答，現在可以改成你的版本！');
+				});
+				document.getElementById('speakCustomSpBtn').addEventListener('click', () => {
+					if (!customTa.value.trim()) { this.toast('請先在下方輸入或複製你的口說講稿！'); return; }
+					VoiceEngine.speak(customTa.value);
+					Storage.recordSkill('speaking', 1);
+				});
+			} else {
+				// SPEAKING RESCUE KIT (卡住急救包 + 30秒開口 / 說滿60秒限時挑戰)
+				const kit = exam.rescueKit;
+				const drill = kit.drills.find(d => d.id === this.selectedRescueId) || kit.drills[0];
+				this.selectedRescueId = drill.id;
+				const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+				box.innerHTML = `
+					<div class="exam-layout">
+						<div class="exam-sidebar">
+							${kit.drills.map(d => `
+								<button type="button" class="exam-item-btn ${d.id === drill.id ? 'active' : ''}" data-rkid="${d.id}">
+									<span class="exam-item-tag">🆘 限時開口題</span>
+									<span class="exam-item-title">${esc(d.title)}</span>
+								</button>
+							`).join('')}
+						</div>
+						<div class="card">
+							<div class="rescue-timer-card">
+								<span class="rescue-phase-pill" id="rescuePhaseLabel">規則：30 秒內一定要開口 → 連續說滿 60 秒（卡住只能用下方急救句，不可停下來查字典！）</span>
+								<h2 style="margin:10px 0 4px;font-size:1.22rem;">${esc(drill.title)}</h2>
+								<p style="margin:0 0 6px;opacity:0.95;">🇫🇷 ${esc(drill.prompt)}</p>
+								<div class="small" style="opacity:0.85;">💡 ${esc(drill.hint)}</div>
+								<div class="rescue-clock-row">
+									<div class="rescue-clock" id="rescueClock">00:30</div>
+									<div style="display:flex;gap:8px;flex-wrap:wrap;">
+										<button type="button" class="btn btn-primary" style="background:#f2b741;color:#241904;" id="startRescueBtn">🚀 開始 30 秒倒數</button>
+										<button type="button" class="btn btn-secondary" style="background:rgba(255,255,255,0.16);color:#fff;border-color:rgba(255,255,255,0.35);" id="iStartedSpeakingBtn" disabled>🎙️ 我開口了！進 60 秒計時</button>
+										<button type="button" class="btn btn-ghost" style="color:#fff;border-color:rgba(255,255,255,0.3);" id="resetRescueBtn">重設</button>
+									</div>
+								</div>
+								<div id="rescueLiveTranscript" class="small" style="opacity:0.9;min-height:20px;"></div>
+							</div>
+
+							<h3 style="margin:0 0 6px;color:var(--navy);font-size:1rem;">🆘 卡住急救句（點擊直接聽發音，說不下去就唸這句撐場！）</h3>
+							${kit.categories.map(cat => `
+								<div style="margin-top:12px;">
+									<strong class="small" style="color:var(--navy);">${esc(cat.name)}</strong>
+									<div class="rescue-grid">
+										${cat.items.map(it => `
+											<button type="button" class="rescue-phrase-btn" data-rk-say="${esc(it.fr)}">
+												<span class="rescue-phrase-fr">🔊 ${esc(it.fr)}</span>
+												<span class="rescue-phrase-zh">${esc(it.zh)}</span>
+											</button>
+										`).join('')}
+									</div>
+								</div>
+							`).join('')}
+						</div>
+					</div>
+				`;
+
+				box.querySelectorAll('[data-rkid]').forEach(b => {
+					b.addEventListener('click', () => { this.selectedRescueId = b.dataset.rkid; this.renderExamStudio(); });
+				});
+				box.querySelectorAll('[data-rk-say]').forEach(b => {
+					b.addEventListener('click', () => VoiceEngine.speak(b.dataset.rkSay));
+				});
+
+				const clockEl = document.getElementById('rescueClock');
+				const phaseEl = document.getElementById('rescuePhaseLabel');
+				const startBtn = document.getElementById('startRescueBtn');
+				const spokeBtn = document.getElementById('iStartedSpeakingBtn');
+				const resetBtn = document.getElementById('resetRescueBtn');
+				const liveEl = document.getElementById('rescueLiveTranscript');
+
+				let phase = 'idle'; // 'prep30' | 'speak60' | 'done'
+				let secLeft = 30;
+				const fmtSec = (s) => `00:${String(Math.max(0, s)).padStart(2, '0')}`;
+
+				const stopRec = () => {
+					if (this._activeSpeechRec) {
+						try { this._activeSpeechRec.stop(); } catch (e) {}
+						this._activeSpeechRec = null;
+					}
+				};
+
+				const enterSpeak60 = () => {
+					if (phase === 'speak60') return;
+					phase = 'speak60';
+					secLeft = 60;
+					clockEl.textContent = '01:00';
+					phaseEl.textContent = '🔥 進行中：請持續說滿 60 秒！卡住直接唸下方急救句，別停下來！';
+					spokeBtn.disabled = true;
+					startBtn.disabled = true;
+					clearInterval(this._rescueInterval);
+					this._rescueInterval = setInterval(() => {
+						secLeft--;
+						clockEl.textContent = fmtSec(secLeft);
+						if (secLeft <= 0) {
+							clearInterval(this._rescueInterval);
+							this._rescueInterval = null;
+							stopRec();
+							phase = 'done';
+							phaseEl.textContent = '🎉 挑戰成功！你連續撐滿了 60 秒法文口說！';
+							Storage.markDailyStep('speakingDone');
+							Storage.recordSkill('speaking', 2);
+							Storage.touchStreak(true);
+							this.updateHeaderStats();
+							this.toast('🎉 完成 1 分鐘不中斷口說！已記錄今日進度');
+							startBtn.disabled = false;
+							startBtn.textContent = '🔄 再練一輪';
+						}
+					}, 1000);
+				};
+
+				startBtn.addEventListener('click', () => {
+					clearInterval(this._rescueInterval);
+					stopRec();
+					phase = 'prep30';
+					secLeft = 30;
+					clockEl.textContent = fmtSec(secLeft);
+					phaseEl.textContent = '⏳ 30 秒倒數中！想好第一句就立刻開口（或按「我開口了！」）';
+					startBtn.disabled = true;
+					spokeBtn.disabled = false;
+					liveEl.textContent = '';
+
+					// Optional live French speech recognition (Chrome / Edge)
+					if (SpeechRec) {
+						try {
+							const rec = new SpeechRec();
+							rec.lang = 'fr-FR';
+							rec.continuous = true;
+							rec.interimResults = true;
+							rec.onresult = (ev) => {
+								let txt = '';
+								for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript + ' ';
+								liveEl.textContent = '🎙️ 即時辨識：' + txt.trim();
+								if (phase === 'prep30' && txt.trim().length >= 3) {
+									enterSpeak60();
+								}
+							};
+							rec.onerror = () => {};
+							rec.start();
+							this._activeSpeechRec = rec;
+						} catch (e) {}
+					}
+
+					this._rescueInterval = setInterval(() => {
+						secLeft--;
+						clockEl.textContent = fmtSec(secLeft);
+						if (secLeft <= 0) {
+							this.toast('⏰ 30 秒到！現在強制開始 60 秒口說！');
+							enterSpeak60();
+						}
+					}, 1000);
+				});
+
+				spokeBtn.addEventListener('click', enterSpeak60);
+				resetBtn.addEventListener('click', () => {
+					clearInterval(this._rescueInterval);
+					this._rescueInterval = null;
+					stopRec();
+					phase = 'idle';
+					secLeft = 30;
+					clockEl.textContent = '00:30';
+					phaseEl.textContent = '規則：30 秒內一定要開口 → 連續說滿 60 秒（卡住只能用下方急救句，不可停下來查字典！）';
+					startBtn.disabled = false;
+					startBtn.textContent = '🚀 開始 30 秒倒數';
+					spokeBtn.disabled = true;
+					liveEl.textContent = '';
+				});
 			}
 		},
 
@@ -957,34 +1634,10 @@
 				this.renderPhrasebook();
 			});
 
-			document.getElementById('exportBackupBtn').addEventListener('click', () => {
-				const blob = new Blob([Storage.exportBackup()], { type: 'application/json;charset=utf-8' });
-				const url = URL.createObjectURL(blob);
-				const a = document.createElement('a');
-				a.href = url;
-				a.download = `cap_delf_b1_backup_${new Date().toISOString().slice(0, 10)}.json`;
-				a.click();
-				URL.revokeObjectURL(url);
-				this.toast('💾 學習與句型備份檔已下載！');
-			});
+			document.getElementById('exportBackupBtn').addEventListener('click', () => this.triggerBackupDownload());
 
 			document.getElementById('importBackupInput').addEventListener('change', (e) => {
-				const file = e.target.files && e.target.files[0];
-				if (!file) return;
-				const reader = new FileReader();
-				reader.onload = () => {
-					try {
-						Storage.importBackup(reader.result);
-						this.updateHeaderStats();
-						this.renderCurriculum();
-						this.renderPhrasebook();
-						this.renderSrsDashboard();
-						this.toast('✅ 備份已成功還原！');
-					} catch (err) {
-						this.toast('❌ 備份檔格式錯誤：' + err.message);
-					}
-				};
-				reader.readAsText(file, 'utf-8');
+				this.handleBackupFileRestore(e.target.files && e.target.files[0]);
 				e.target.value = '';
 			});
 
@@ -994,7 +1647,61 @@
 			});
 
 			document.getElementById('startPhraseQuizBtn').addEventListener('click', () => this.startPhraseQuiz());
+			const shadowBtn = document.getElementById('startShadowDrillBtn');
+			if (shadowBtn) shadowBtn.addEventListener('click', () => this.startShadowDrill());
 			document.getElementById('startFlashcardBtn').addEventListener('click', () => this.startFlashcards());
+		},
+
+		bindEditModal() {
+			const modal = document.getElementById('editPhraseModal');
+			const form = document.getElementById('editPhraseForm');
+			const frInp = document.getElementById('editPhraseFr');
+			const accentBar = document.getElementById('editAccentBar');
+			if (!modal || !form) return;
+
+			const accents = (window.DELF_B1_EXAM && window.DELF_B1_EXAM.writingTools.accents) || ['à','é','è','ê','ç','ô','ù','œ'];
+			if (accentBar) {
+				accentBar.innerHTML = accents.slice(0, 14).map(ch => `<button type="button" class="accent-key" data-ch="${esc(ch)}">${esc(ch)}</button>`).join('');
+				accentBar.querySelectorAll('.accent-key').forEach(k => {
+					k.addEventListener('click', () => insertAtCursor(frInp, k.dataset.ch));
+				});
+			}
+
+			const closeModal = () => modal.classList.add('hidden');
+			document.getElementById('closeEditModalBtn').addEventListener('click', closeModal);
+			document.getElementById('cancelEditPhraseBtn').addEventListener('click', closeModal);
+			modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+			document.addEventListener('keydown', (e) => {
+				if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+			});
+
+			form.addEventListener('submit', (e) => {
+				e.preventDefault();
+				const id = document.getElementById('editPhraseId').value;
+				const fr = frInp.value.trim();
+				const zh = document.getElementById('editPhraseZh').value.trim();
+				const tag = document.getElementById('editPhraseTag').value.trim() || '個人筆記';
+				const note = document.getElementById('editPhraseNote').value.trim();
+				if (!id || !fr || !zh) return;
+				if (Storage.updatePhrase(id, { fr, zh, tag, note })) {
+					closeModal();
+					this.updateHeaderStats();
+					this.renderPhrasebook();
+					this.toast('✅ 已儲存修改！');
+				}
+			});
+		},
+
+		openEditPhraseModal(item) {
+			const modal = document.getElementById('editPhraseModal');
+			if (!modal || !item) return;
+			document.getElementById('editPhraseId').value = item.id;
+			document.getElementById('editPhraseFr').value = item.fr || '';
+			document.getElementById('editPhraseZh').value = item.zh || '';
+			document.getElementById('editPhraseTag').value = item.tag || '個人筆記';
+			document.getElementById('editPhraseNote').value = item.note || '';
+			modal.classList.remove('hidden');
+			setTimeout(() => document.getElementById('editPhraseFr').focus(), 40);
 		},
 
 		getFilteredPhrases() {
@@ -1068,50 +1775,67 @@
 					this.toast('🗑️ 已刪除句型');
 				});
 				card.querySelector('[data-act="edit"]').addEventListener('click', () => {
-					const newFr = prompt('修改法文句子：', item.fr);
-					if (newFr === null) return;
-					const newZh = prompt('修改中文意思：', item.zh);
-					if (newZh === null) return;
-					const newTag = prompt('修改分類標籤：', item.tag);
-					Storage.updatePhrase(id, { fr: newFr, zh: newZh, tag: newTag || item.tag });
-					this.renderPhrasebook();
-					this.toast('✅ 已更新句型');
+					this.openEditPhraseModal(item);
 				});
 			});
 		},
 
-		// Build smart realistic questions from user's own phrasebook (NO "Oui / Au revoir" junk!)
+		// Build active-output questions from user's phrasebook: Listening + Cloze Fill-in + ZH->FR Reverse
 		startPhraseQuiz() {
 			const pool = this.getFilteredPhrases();
 			const fullPool = Storage.state.userPhrases || [];
 			if (pool.length < 4 && fullPool.length < 4) {
-				this.toast('⚠️ 至少需要 4 個句型才能產生選擇測驗喔！');
+				this.toast('⚠️ 至少需要 4 個句型才能產生測驗喔！');
 				return;
 			}
-			const picked = shuffle(pool).slice(0, 10);
+			const picked = shuffle(pool).slice(0, 9);
 			const distractorSource = pool.length >= 6 ? pool : fullPool;
+
+			const makeCloze = (fr) => {
+				const tokens = fr.match(/[A-Za-zÀ-ÖØ-öø-ÿ]+/g) || [];
+				const candidates = tokens.filter(w => w.length >= 4);
+				const target = candidates.length ? candidates[Math.floor(candidates.length / 2)] : tokens[tokens.length - 1];
+				if (!target) return null;
+				const re = new RegExp(`\\b${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`);
+				const masked = fr.replace(re, '______');
+				if (masked === fr) return null;
+				return { masked, missing: target };
+			};
 
 			const questions = picked.map((p, i) => {
 				const others = shuffle(distractorSource.filter(o => o.id !== p.id)).slice(0, 3);
-				// Alternate between Blind Listening (zh options) and Meaning-to-French Choice (fr options)
-				if (i % 2 === 0) {
+				const mode = i % 3;
+				if (mode === 0) {
+					const cloze = makeCloze(p.fr);
+					if (cloze) {
+						return {
+							type: 'cloze',
+							prompt: `【空格填空】「${p.zh}」請填入缺少的法文關鍵字：`,
+							masked: cloze.masked,
+							fr: p.fr,
+							zh: p.zh,
+							answer: cloze.missing,
+							tip: p.note || `完整句子：${p.fr}`
+						};
+					}
+				}
+				if (mode === 1) {
 					return {
-						type: 'listen',
-						prompt: '聽法文發音，選出正確的中文意思：',
+						type: 'reverse',
+						prompt: '【中翻法輸出】看中文寫出對應的法文句子（卡住可聽發音提示）：',
 						fr: p.fr,
 						zh: p.zh,
-						options: [p.zh, ...others.map(o => o.zh)],
-						answer: p.zh,
+						answer: p.fr,
 						tip: p.note || `分類：${p.tag}`
 					};
 				}
 				return {
-					type: 'choice',
-					prompt: `「${p.zh}」最道地的法文表達是哪一句？`,
+					type: 'listen',
+					prompt: '【聽力盲測】聽法文發音，選出正確的中文意思：',
 					fr: p.fr,
 					zh: p.zh,
-					options: [p.fr, ...others.map(o => o.fr)],
-					answer: p.fr,
+					options: [p.zh, ...others.map(o => o.zh)],
+					answer: p.zh,
 					tip: p.note || `分類：${p.tag}`
 				};
 			});
@@ -1122,13 +1846,172 @@
 
 			this.runQuizSession({
 				container: practiceEl,
-				title: `⭐ 個人句型本實戰（${this.phraseTagFilter === 'all' ? '全部' : this.phraseTagFilter}）`,
+				title: `⭐ 句型主動輸出測驗（${this.phraseTagFilter === 'all' ? '全部' : this.phraseTagFilter}）`,
 				questions,
 				onExit: () => {
 					practiceEl.classList.add('hidden');
 					document.getElementById('phrasesMainView').classList.remove('hidden');
 				}
 			});
+		},
+
+		// Hear -> Shadow/Speak -> Write active loop so every phrase moves from passive to active
+		startShadowDrill() {
+			const items = shuffle(this.getFilteredPhrases()).slice(0, 10);
+			if (!items.length) { this.toast('目前沒有句型可以練習喔！'); return; }
+
+			document.getElementById('phrasesMainView').classList.add('hidden');
+			const el = document.getElementById('phrasesPracticeView');
+			el.classList.remove('hidden');
+
+			const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+			const accents = (window.DELF_B1_EXAM && window.DELF_B1_EXAM.writingTools.accents) || ['à','é','è','ê','ç','ô','ù','œ'];
+			let idx = 0;
+
+			const renderStep = () => {
+				VoiceEngine.stop();
+				const p = items[idx];
+				let heard = false;
+				let spoke = false;
+				let wrote = false;
+				if (VoiceEngine.autoPlay) { VoiceEngine.speak(p.fr); heard = true; }
+
+				el.innerHTML = `
+					<div class="workspace-header">
+						<button type="button" class="btn btn-ghost" id="exitShadowBtn">← 返回句型本</button>
+						<span class="muted small">🎙️ 聽→說→寫三步循環：${idx + 1} / ${items.length}</span>
+					</div>
+					<div class="quiz-card">
+						<span class="tag-badge">${esc(p.tag)}</span>
+						<h3 style="margin:8px 0 4px;color:var(--navy);">🇹🇼 ${esc(p.zh)}</h3>
+						${p.note ? `<p class="small muted" style="margin:0 0 12px;">💡 ${esc(p.note)}</p>` : ''}
+
+						<div class="daily-step-card ${heard ? 'is-done' : ''}" id="shStep1" style="margin-bottom:10px;">
+							<div class="daily-step-title">① 聽：先聽道地法文語調</div>
+							<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+								<button type="button" class="btn btn-secondary btn-sm" id="shPlayBtn">🔊 正常語速</button>
+								<button type="button" class="btn btn-ghost btn-sm" id="shSlowBtn">🐢 慢速 0.7x</button>
+								<button type="button" class="btn btn-ghost btn-sm" id="shPeekBtn">👁️ 顯示／隱藏法文</button>
+							</div>
+							<div id="shFrText" class="passage-text" style="margin:6px 0 0;font-weight:700;color:var(--navy);">${esc(p.fr)}</div>
+						</div>
+
+						<div class="daily-step-card" id="shStep2" style="margin-bottom:10px;">
+							<div class="daily-step-title">② 說：大聲跟著唸出來</div>
+							<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+								${SpeechRec ? `<button type="button" class="btn btn-primary btn-sm" id="shMicBtn">🎙️ 開麥克風即時比對 (fr-FR)</button>` : ''}
+								<button type="button" class="btn btn-secondary btn-sm" id="shSpokeDoneBtn">✅ 我已大聲唸完 2 遍</button>
+							</div>
+							<div id="shMicResult" class="small muted"></div>
+						</div>
+
+						<div class="daily-step-card" id="shStep3" style="margin-bottom:14px;">
+							<div class="daily-step-title">③ 寫：不看提示打出這句法文</div>
+							<div class="mini-accent-bar" id="shAccents">
+								${accents.slice(0, 14).map(ch => `<button type="button" class="accent-key" data-ch="${esc(ch)}">${esc(ch)}</button>`).join('')}
+							</div>
+							<input type="text" class="dictation-input" id="shWriteInput" placeholder="憑記憶輸入法文句子..." autocomplete="off">
+							<button type="button" class="btn btn-primary btn-sm" id="shCheckWriteBtn">檢查拼寫</button>
+							<div id="shWriteFb" class="small" style="margin-top:6px;"></div>
+						</div>
+
+						<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+							<button type="button" class="btn btn-danger btn-sm" id="shHardBtn">😵 還不熟（進錯題複習）</button>
+							<button type="button" class="btn btn-primary" id="shNextBtn">${idx + 1 < items.length ? '下一句 →' : '🎉 完成本輪練習'}</button>
+						</div>
+					</div>
+				`;
+
+				document.getElementById('exitShadowBtn').addEventListener('click', () => {
+					VoiceEngine.stop();
+					this.clearExamTimers();
+					el.classList.add('hidden');
+					document.getElementById('phrasesMainView').classList.remove('hidden');
+				});
+
+				const markHeard = () => {
+					heard = true;
+					document.getElementById('shStep1').classList.add('is-done');
+				};
+				document.getElementById('shPlayBtn').addEventListener('click', () => { VoiceEngine.speak(p.fr); markHeard(); });
+				document.getElementById('shSlowBtn').addEventListener('click', () => { VoiceEngine.speak(p.fr, { rate: 0.7 }); markHeard(); });
+				document.getElementById('shPeekBtn').addEventListener('click', () => {
+					document.getElementById('shFrText').classList.toggle('hidden');
+				});
+
+				const markSpoke = () => {
+					spoke = true;
+					document.getElementById('shStep2').classList.add('is-done');
+					Storage.recordSkill('speaking', 1);
+				};
+				document.getElementById('shSpokeDoneBtn').addEventListener('click', () => {
+					markSpoke();
+					document.getElementById('shMicResult').textContent = '✅ 已完成開口跟讀！接著試著隱藏原文寫出來吧。';
+				});
+
+				const micBtn = document.getElementById('shMicBtn');
+				if (micBtn && SpeechRec) {
+					micBtn.addEventListener('click', () => {
+						try {
+							const rec = new SpeechRec();
+							rec.lang = 'fr-FR';
+							rec.interimResults = false;
+							const resEl = document.getElementById('shMicResult');
+							resEl.textContent = '🎙️ 聆聽中，請用法文大聲唸出來...';
+							rec.onresult = (ev) => {
+								const said = (ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) || '';
+								const ok = stripAccents(said) === stripAccents(p.fr) || normExact(said).includes(normExact(p.fr).slice(0, 12));
+								resEl.innerHTML = `你唸出：<strong>${esc(said)}</strong> — ${ok ? '<span style="color:var(--green);font-weight:700;">✅ 發音辨識很清楚！</span>' : '<span style="color:var(--gold);font-weight:700;">💪 再聽一次語調跟著唸看看</span>'}`;
+								markSpoke();
+							};
+							rec.onerror = () => { resEl.textContent = '⚠️ 麥克風辨識未啟動，可直接點「我已大聲唸完 2 遍」。'; };
+							rec.start();
+							this._activeSpeechRec = rec;
+						} catch (e) {}
+					});
+				}
+
+				const wInp = document.getElementById('shWriteInput');
+				el.querySelectorAll('#shAccents .accent-key').forEach(k => {
+					k.addEventListener('click', () => insertAtCursor(wInp, k.dataset.ch));
+				});
+				const checkWrite = () => {
+					const val = wInp.value.trim();
+					if (!val) return;
+					const exactOk = normExact(val) === normExact(p.fr);
+					const noAccOk = !exactOk && stripAccents(val) === stripAccents(p.fr);
+					const fbEl = document.getElementById('shWriteFb');
+					if (exactOk || noAccOk) {
+						wrote = true;
+						document.getElementById('shStep3').classList.add('is-done');
+						fbEl.innerHTML = `<span style="color:var(--green);font-weight:700;">✅ 拼寫過關！${noAccOk ? '（小提醒：注意重音符號）' : ''}</span>`;
+						Storage.recordSkill('writing', 1);
+					} else {
+						fbEl.innerHTML = `<span style="color:var(--red);font-weight:700;">❌ 再對照一下：</span>${esc(p.fr)}`;
+					}
+				};
+				document.getElementById('shCheckWriteBtn').addEventListener('click', checkWrite);
+				wInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkWrite(); });
+
+				const finishCard = (remembered) => {
+					Storage.recordSrsResult({ fr: p.fr, zh: p.zh, tip: p.note || p.tag }, remembered);
+					Storage.recordSkill('listening', 1);
+					Storage.touchStreak(remembered);
+					this.updateHeaderStats();
+					if (idx + 1 < items.length) {
+						idx++;
+						renderStep();
+					} else {
+						this.toast('🎉 完成本輪「聽→說→寫」句型循環！');
+						el.classList.add('hidden');
+						document.getElementById('phrasesMainView').classList.remove('hidden');
+						this.renderPhrasebook();
+					}
+				};
+				document.getElementById('shHardBtn').addEventListener('click', () => finishCard(false));
+				document.getElementById('shNextBtn').addEventListener('click', () => finishCard(wrote || spoke));
+			};
+			renderStep();
 		},
 
 		startFlashcards() {
@@ -1218,7 +2101,7 @@
 
 				<div class="card" style="text-align:center;margin-bottom:16px;">
 					<h2 style="margin:0 0 6px;color:var(--navy);">🔄 智慧間隔重複（SRS）</h2>
-					<p class="muted small" style="margin:0 0 14px;">你在單元練習、句型本或翻卡做錯的句子會立刻排入今日複習；連續答對會自動拉長複習間隔（1天 → 3天 → 7天 → 14天 → 30天）。</p>
+					<p class="muted small" style="margin:0 0 14px;">你在單元練習、DELF 閱讀／聽力、句型本或翻卡做錯的題目都會立刻排入今日複習；連續答對會自動拉長複習間隔（1天 → 3天 → 7天 → 14天 → 30天）。</p>
 					${dueItems.length > 0
 						? `<button type="button" class="btn btn-primary" id="launchSrsBtn">🚀 開始複習到期題目（${Math.min(dueItems.length, 10)} 題）</button>`
 						: `<p style="color:var(--green);font-weight:700;margin:0;">🎉 太棒了！目前沒有到期的複習題，去挑戰下一個單元或練 DELF B1 考科吧！</p>`
