@@ -424,9 +424,10 @@
 						<div class="order-bank" id="orderBank">
 							${words.map((w, i) => `<button type="button" class="word-chip" data-widx="${i}" data-word="${esc(w)}">${esc(w)}</button>`).join('')}
 						</div>
-						<div style="display:flex;gap:8px;">
+						<div style="display:flex;gap:8px;flex-wrap:wrap;">
 							<button type="button" class="btn btn-primary" id="checkOrderBtn">檢查句子</button>
 							<button type="button" class="btn btn-ghost" id="resetOrderBtn">重排</button>
+							<button type="button" class="btn btn-ghost" id="revealOrderBtn">看答案</button>
 						</div>
 					`;
 				} else if (q.type === 'dictation') {
@@ -518,7 +519,23 @@
 					const chosen = [];
 					const zone = document.getElementById('orderZone');
 					const bank = document.getElementById('orderBank');
+					const fb = document.getElementById('quizFeedbackArea');
+					const checkBtn = document.getElementById('checkOrderBtn');
+					const resetBtn = document.getElementById('resetOrderBtn');
+					const revealBtn = document.getElementById('revealOrderBtn');
 					let locked = false;
+					let attempts = 0;
+
+					const clearRetryHint = () => {
+						if (!locked && fb) fb.innerHTML = '';
+					};
+
+					const lockOrderControls = () => {
+						locked = true;
+						if (checkBtn) checkBtn.disabled = true;
+						if (resetBtn) resetBtn.disabled = true;
+						if (revealBtn) revealBtn.disabled = true;
+					};
 
 					const renderOrder = () => {
 						if (!chosen.length) {
@@ -533,6 +550,7 @@
 									const removed = chosen.splice(Number(b.dataset.pos), 1)[0];
 									const orig = bank.querySelector(`[data-widx="${removed.widx}"]`);
 									if (orig) orig.classList.remove('used');
+									clearRetryHint();
 									renderOrder();
 								});
 							});
@@ -544,23 +562,49 @@
 							if (locked || chip.classList.contains('used')) return;
 							chip.classList.add('used');
 							chosen.push({ widx: chip.dataset.widx, word: chip.dataset.word });
+							clearRetryHint();
 							renderOrder();
 						});
 					});
 
-					document.getElementById('resetOrderBtn').addEventListener('click', () => {
+					resetBtn.addEventListener('click', () => {
 						if (locked) return;
 						chosen.length = 0;
 						bank.querySelectorAll('.word-chip').forEach(c => c.classList.remove('used'));
+						clearRetryHint();
 						renderOrder();
 					});
 
-					document.getElementById('checkOrderBtn').addEventListener('click', () => {
-						if (locked || !chosen.length) return;
-						locked = true;
+					checkBtn.addEventListener('click', () => {
+						if (locked) return;
+						if (!chosen.length) {
+							fb.innerHTML = '<div class="feedback-box bad"><div class="feedback-title">請先點選下方單字拼出句子。</div></div>';
+							return;
+						}
 						const built = chosen.map(c => c.word).join(' ');
 						const isCorrect = normExact(built) === normExact(q.answer);
-						showResult(isCorrect);
+						if (isCorrect) {
+							lockOrderControls();
+							showResult(true, attempts > 0 ? `第 ${attempts + 1} 次拼對` : '');
+						} else {
+							attempts++;
+							const missing = Math.max(0, (q.words ? q.words.length : 0) - chosen.length);
+							const hintMsg = missing > 0
+								? `還少了 ${missing} 個單字喔！可以繼續點下方單字，或點上面單字退回重排。`
+								: `順序還不太對（已嘗試 ${attempts} 次）— 點上方單字可個別退回，或按「重排」再試一次！`;
+							fb.innerHTML = `
+								<div class="feedback-box bad">
+									<div class="feedback-title">❌ ${esc(hintMsg)}</div>
+									<div class="small muted">想直接看正解可點「看答案」。</div>
+								</div>
+							`;
+						}
+					});
+
+					revealBtn.addEventListener('click', () => {
+						if (locked) return;
+						lockOrderControls();
+						showResult(false, '查看正解');
 					});
 				} else if (q.type === 'dictation') {
 					if (VoiceEngine.autoPlay) VoiceEngine.speak(q.fr);
