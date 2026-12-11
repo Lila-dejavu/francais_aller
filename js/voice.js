@@ -28,16 +28,31 @@
 			const frVoices = voices.filter(v => (v.lang || '').toLowerCase().startsWith('fr'));
 			if (!frVoices.length) return null;
 
-			// Prefer natural French voices in descending quality order
+			const isFrFR = v => (v.lang || '').toLowerCase().replace('_', '-') === 'fr-fr';
+			const isNatural = v => /online|natural|neural|premium|enhanced/i.test(v.name);
+			const isNovelty = v => /\b(eddy|reed|rocko|grandpa|grandma|flo|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox)\b/i.test(v.name);
+			const isMale = v => /(\b(thomas|henri|alain|paul|daniel|nicolas|jacques|remy|r[eé]my|claude|jerome|j[eé]r[oô]me|maurice|antoine|jean|mathieu|fabrice|gerard|g[eé]rard|thierry|sylvain|guillaume|male|homme)\b|r[eé]mymultilingual|fr-fr-x-fr[bd])/i.test(v.name);
+			const isFemaleName = v => /(\b(denise|vivienne|brigitte|celeste|c[eé]leste|coralie|eloise|[eé]lo[iï]se|josephine|jos[eé]phine|yvette|audrey|aur[eé]lie|aurelie|marie|virginie|hortense|julie|c[eé]line|celine|l[eé]a|chlo[eé]|camille|claire|sophie|margaux|manon|pauline|nathalie|am[eé]lie|amelie|sylvie|charline|ariane|caroline|female|femme)\b|viviennemultilingual|fr-fr-x-fr[ac])/i.test(v.name);
+
+			const usable = frVoices.filter(v => !isNovelty(v));
+			const pool = usable.length ? usable : frVoices;
+
+			// Strictly prioritize natural female French voices (fr-FR first, then other French female voices)
 			const preferred = [
-				v => /denise|henri|vivienne|alain/i.test(v.name) && /online|natural/i.test(v.name),
-				v => /google\s+fran/i.test(v.name),
-				v => /thomas|am[eé]lie|audrey|aurelie/i.test(v.name),
-				v => (v.lang || '').toLowerCase() === 'fr-fr',
+				v => isFrFR(v) && isFemaleName(v) && isNatural(v),
+				v => isFrFR(v) && /google\s+fran/i.test(v.name) && !isMale(v),
+				v => isFrFR(v) && isFemaleName(v),
+				v => isFemaleName(v) && isNatural(v),
+				v => isFemaleName(v),
+				v => isFrFR(v) && !isMale(v) && isNatural(v),
+				v => isFrFR(v) && !isMale(v),
+				v => !isMale(v),
+				v => isFrFR(v),
 				v => true
 			];
+
 			for (const pred of preferred) {
-				const match = frVoices.find(pred);
+				const match = pool.find(pred);
 				if (match) {
 					this.selectedVoice = match;
 					this._ready = true;
@@ -61,12 +76,17 @@
 			const clean = this.cleanForSpeech(text);
 			if (!clean) return false;
 
+			// Re-pick if voices loaded lazily or no voice picked yet
 			if (!this.selectedVoice) this._pickFrenchVoice();
 			try {
 				this.synth.cancel();
 				const utter = new SpeechSynthesisUtterance(clean);
-				utter.lang = 'fr-FR';
-				if (this.selectedVoice) utter.voice = this.selectedVoice;
+				if (this.selectedVoice) {
+					utter.voice = this.selectedVoice;
+					utter.lang = this.selectedVoice.lang || 'fr-FR';
+				} else {
+					utter.lang = 'fr-FR';
+				}
 				utter.rate = typeof opts.rate === 'number' ? opts.rate : this.rate;
 				utter.pitch = 1.0;
 				if (typeof opts.onEnd === 'function') {
