@@ -706,7 +706,7 @@
 
 				document.getElementById('exitQuizBtn').addEventListener('click', () => { VoiceEngine.stop(); onExit(); });
 
-				const showResult = (isCorrect, extraNote) => {
+				const showResult = (isCorrect, extraNote, detail) => {
 					if (isCorrect) correctCount++;
 					Storage.touchStreak(isCorrect);
 					Storage.recordSrsResult({ fr: q.fr, zh: q.zh, tip: q.tip, unitId: unitId || q.unitId }, isCorrect);
@@ -718,10 +718,17 @@
 					if (VoiceEngine.autoPlay && q.fr) {
 						VoiceEngine.speak(q.fr);
 					}
+					let comparisonHtml = '';
+					if (window.AnswerDiff && detail && detail.userAnswer) {
+						if (!isCorrect || detail.mode === 'accent_only') {
+							comparisonHtml = window.AnswerDiff.renderComparisonHtml(detail);
+						}
+					}
 					const fb = document.getElementById('quizFeedbackArea');
 					fb.innerHTML = `
 						<div class="feedback-box ${isCorrect ? 'ok' : 'bad'}">
 							<div class="feedback-title">${isCorrect ? '✅ 答對了！Très bien !' : '❌ 再記一次！'} ${extraNote ? `<span class="small">(${esc(extraNote)})</span>` : ''}</div>
+							${comparisonHtml}
 							<div class="feedback-fr">🇫🇷 ${esc(q.fr)} <button type="button" class="speak-btn" id="fbSpeakBtn" style="margin-left:6px;">🔊 再聽一次</button></div>
 							${q.zh ? `<div class="small" style="margin-bottom:6px;">🇹🇼 ${esc(q.zh)}</div>` : ''}
 							${q.tip ? `<div class="feedback-tip">💡 ${esc(q.tip)}</div>` : ''}
@@ -755,7 +762,19 @@
 							});
 							const tr = document.getElementById('listenTranscript');
 							if (tr) tr.classList.remove('hidden');
-							showResult(isCorrect);
+							showResult(
+								isCorrect,
+								'',
+								!isCorrect
+									? {
+										userAnswer: picked,
+										correctAnswer: q.answer,
+										mode: q.type === 'listen' ? 'meaning' : 'french',
+										userLabel: q.type === 'listen' ? '你選的意思' : '你的選擇',
+										correctLabel: q.type === 'listen' ? '正確意思' : '正確句子'
+									}
+									: null
+							);
 						});
 					});
 				} else if (q.type === 'order') {
@@ -780,13 +799,16 @@
 						if (revealBtn) revealBtn.disabled = true;
 					};
 
-					const renderOrder = () => {
+					const renderOrder = (statuses) => {
 						if (!chosen.length) {
 							zone.innerHTML = '<span class="muted small">點擊下方單字依序排成法文句子…</span>';
 						} else {
-							zone.innerHTML = chosen.map((item, pos) => `
-								<button type="button" class="word-chip in-answer" data-pos="${pos}">${esc(item.word)}</button>
-							`).join('');
+							zone.innerHTML = chosen.map((item, pos) => {
+								const stClass = statuses && statuses[pos] === 'ok'
+									? ' is-pos-ok'
+									: (statuses && statuses[pos] === 'wrong' ? ' is-pos-wrong' : '');
+								return `<button type="button" class="word-chip in-answer${stClass}" data-pos="${pos}">${esc(item.word)}</button>`;
+							}).join('');
 							zone.querySelectorAll('.in-answer').forEach(b => {
 								b.addEventListener('click', () => {
 									if (locked) return;
@@ -828,26 +850,59 @@
 						const isCorrect = normExact(built) === normExact(q.answer);
 						if (isCorrect) {
 							lockOrderControls();
+							renderOrder(chosen.map(() => 'ok'));
 							showResult(true, attempts > 0 ? `第 ${attempts + 1} 次拼對` : '');
 						} else {
 							attempts++;
-							const missing = Math.max(0, (q.words ? q.words.length : 0) - chosen.length);
-							const hintMsg = missing > 0
-								? `還少了 ${missing} 個單字喔！可以繼續點下方單字，或點上面單字退回重排。`
-								: `順序還不太對（已嘗試 ${attempts} 次）— 點上方單字可個別退回，或按「重排」再試一次！`;
-							fb.innerHTML = `
-								<div class="feedback-box bad">
-									<div class="feedback-title">❌ ${esc(hintMsg)}</div>
-									<div class="small muted">想直接看正解可點「看答案」。</div>
-								</div>
-							`;
+							const orderDiag = window.AnswerDiff
+								? window.AnswerDiff.analyzeOrderAttempt(chosen.map(c => c.word), q.words || q.answer.split(/\s+/))
+								: null;
+							if (orderDiag) {
+								renderOrder(orderDiag.statuses);
+								fb.innerHTML = `
+									<div class="feedback-box bad">
+										<div class="feedback-title">❌ 順序還不太對（已嘗試 ${attempts} 次）</div>
+										<div class="diff-panel is-compact">
+											<div class="diff-row diff-row-user">
+												<span class="diff-tag diff-tag-bad">你的排法</span>
+												<span class="diff-text">${orderDiag.previewHtml}</span>
+											</div>
+											${orderDiag.reasons.length ? `
+												<div class="diff-reasons">
+													<div class="diff-reasons-title">🔎 錯在哪裡：</div>
+													<ul>${orderDiag.reasons.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+												</div>
+											` : ''}
+										</div>
+										<div class="small muted">綠色表示位置正確、紅色表示放錯位置；點上方單字可個別退回，或點「看答案」查看完整對照。</div>
+									</div>
+								`;
+							} else {
+								const missing = Math.max(0, (q.words ? q.words.length : 0) - chosen.length);
+								const hintMsg = missing > 0
+									? `還少了 ${missing} 個單字喔！可以繼續點下方單字，或點上面單字退回重排。`
+									: `順序還不太對（已嘗試 ${attempts} 次）— 點上方單字可個別退回，或按「重排」再試一次！`;
+								fb.innerHTML = `
+									<div class="feedback-box bad">
+										<div class="feedback-title">❌ ${esc(hintMsg)}</div>
+										<div class="small muted">想直接看正解可點「看答案」。</div>
+									</div>
+								`;
+							}
 						}
 					});
 
 					revealBtn.addEventListener('click', () => {
 						if (locked) return;
 						lockOrderControls();
-						showResult(false, '查看正解');
+						const built = chosen.map(c => c.word).join(' ');
+						showResult(
+							false,
+							'查看正解',
+							built
+								? { userAnswer: built, correctAnswer: q.answer, mode: 'french', userLabel: '你的排法', correctLabel: '正確句子' }
+								: null
+						);
 					});
 				} else if (q.type === 'dictation' || q.type === 'cloze' || q.type === 'reverse') {
 					if (q.type === 'dictation' && VoiceEngine.autoPlay) VoiceEngine.speak(q.fr);
@@ -867,7 +922,27 @@
 						const accepted = [q.answer, ...(q.accepted || [])];
 						const exactOk = accepted.some(a => normExact(a) === normExact(val));
 						const noAccentOk = !exactOk && accepted.some(a => stripAccents(a) === stripAccents(val));
-						showResult(exactOk || noAccentOk, noAccentOk ? '拼字正確，但請留意重音符號！' : '');
+						const isCloze = q.type === 'cloze';
+						let detail = null;
+						if (!exactOk && !noAccentOk) {
+							detail = {
+								userAnswer: val,
+								correctAnswer: q.answer,
+								accepted: q.accepted,
+								mode: 'french',
+								userLabel: isCloze ? '你填的字' : '你的作答',
+								correctLabel: isCloze ? '正確填空' : '正確答案'
+							};
+						} else if (noAccentOk) {
+							detail = {
+								userAnswer: val,
+								correctAnswer: q.answer,
+								accepted: q.accepted,
+								mode: 'accent_only',
+								userLabel: isCloze ? '你填的字' : '你的作答'
+							};
+						}
+						showResult(exactOk || noAccentOk, noAccentOk ? '拼字正確，但請留意重音符號！' : '', detail);
 					};
 					document.getElementById('checkDictBtn').addEventListener('click', submitDict);
 					inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitDict(); });
@@ -1031,13 +1106,28 @@
 					const fb = qDiv.querySelector('.reading-fb');
 					qDiv.querySelectorAll('.opt-btn').forEach(btn => {
 						btn.addEventListener('click', () => {
-							const ok = btn.dataset.lopt === qObj.answer;
+							const picked = btn.dataset.lopt;
+							const ok = picked === qObj.answer;
 							qDiv.querySelectorAll('.opt-btn').forEach(b => {
 								b.disabled = true;
 								if (b.dataset.lopt === qObj.answer) b.classList.add('is-correct');
 								else if (b === btn && !ok) b.classList.add('is-wrong');
 							});
-							fb.innerHTML = `<span style="color:${ok ? 'var(--green)' : 'var(--red)'};font-weight:700;">${ok ? '✅ 正確！' : '❌ 答錯已加入錯題複習：'}</span> ${esc(qObj.tip)}`;
+							if (ok) {
+								fb.innerHTML = `<span style="color:var(--green);font-weight:700;">✅ 正確！</span> ${esc(qObj.tip)}`;
+							} else {
+								const cmp = window.AnswerDiff
+									? window.AnswerDiff.renderComparisonHtml({
+										userAnswer: picked,
+										correctAnswer: qObj.answer,
+										mode: 'meaning',
+										userLabel: '你的選擇',
+										correctLabel: '正確答案',
+										compact: true
+									})
+									: '';
+								fb.innerHTML = `<div style="color:var(--red);font-weight:700;margin-bottom:4px;">❌ 答錯已加入錯題複習：</div>${cmp}<div class="feedback-tip" style="margin:6px 0 0;">💡 ${esc(qObj.tip)}</div>`;
+							}
 							Storage.recordSrsResult({
 								fr: qObj.frKey || `${current.title} (${qi + 1})`,
 								zh: `${qObj.q} → ${qObj.answer}`,
@@ -1120,13 +1210,28 @@
 					const fb = qDiv.querySelector('.reading-fb');
 					qDiv.querySelectorAll('.opt-btn').forEach(btn => {
 						btn.addEventListener('click', () => {
-							const ok = btn.dataset.ropt === qObj.answer;
+							const picked = btn.dataset.ropt;
+							const ok = picked === qObj.answer;
 							qDiv.querySelectorAll('.opt-btn').forEach(b => {
 								b.disabled = true;
 								if (b.dataset.ropt === qObj.answer) b.classList.add('is-correct');
 								else if (b === btn && !ok) b.classList.add('is-wrong');
 							});
-							fb.innerHTML = `<span style="color:${ok ? 'var(--green)' : 'var(--red)'};font-weight:700;">${ok ? '✅ 正確！' : '❌ 答錯已加入錯題複習：'}</span> ${esc(qObj.tip)}`;
+							if (ok) {
+								fb.innerHTML = `<span style="color:var(--green);font-weight:700;">✅ 正確！</span> ${esc(qObj.tip)}`;
+							} else {
+								const cmp = window.AnswerDiff
+									? window.AnswerDiff.renderComparisonHtml({
+										userAnswer: picked,
+										correctAnswer: qObj.answer,
+										mode: 'meaning',
+										userLabel: '你的選擇',
+										correctLabel: '正確答案',
+										compact: true
+									})
+									: '';
+								fb.innerHTML = `<div style="color:var(--red);font-weight:700;margin-bottom:4px;">❌ 答錯已加入錯題複習：</div>${cmp}<div class="feedback-tip" style="margin:6px 0 0;">💡 ${esc(qObj.tip)}</div>`;
+							}
 							Storage.recordSrsResult({
 								fr: qObj.frKey || `${current.title} (${qi + 1})`,
 								zh: `${qObj.q} → ${qObj.answer}`,
@@ -1981,13 +2086,37 @@
 					const exactOk = normExact(val) === normExact(p.fr);
 					const noAccOk = !exactOk && stripAccents(val) === stripAccents(p.fr);
 					const fbEl = document.getElementById('shWriteFb');
-					if (exactOk || noAccOk) {
+					if (exactOk) {
 						wrote = true;
 						document.getElementById('shStep3').classList.add('is-done');
-						fbEl.innerHTML = `<span style="color:var(--green);font-weight:700;">✅ 拼寫過關！${noAccOk ? '（小提醒：注意重音符號）' : ''}</span>`;
+						fbEl.innerHTML = `<span style="color:var(--green);font-weight:700;">✅ 拼寫完全過關！</span>`;
+						Storage.recordSkill('writing', 1);
+					} else if (noAccOk) {
+						wrote = true;
+						document.getElementById('shStep3').classList.add('is-done');
+						const cmp = window.AnswerDiff
+							? window.AnswerDiff.renderComparisonHtml({
+								userAnswer: val,
+								correctAnswer: p.fr,
+								mode: 'accent_only',
+								userLabel: '你的拼寫',
+								compact: true
+							})
+							: '';
+						fbEl.innerHTML = `<div style="color:var(--green);font-weight:700;margin-bottom:4px;">✅ 拼寫過關！（小提醒：留意重音符號）</div>${cmp}`;
 						Storage.recordSkill('writing', 1);
 					} else {
-						fbEl.innerHTML = `<span style="color:var(--red);font-weight:700;">❌ 再對照一下：</span>${esc(p.fr)}`;
+						const cmp = window.AnswerDiff
+							? window.AnswerDiff.renderComparisonHtml({
+								userAnswer: val,
+								correctAnswer: p.fr,
+								mode: 'french',
+								userLabel: '你的拼寫',
+								correctLabel: '正確句子',
+								compact: true
+							})
+							: `<div>${esc(p.fr)}</div>`;
+						fbEl.innerHTML = `<div style="color:var(--red);font-weight:700;margin-bottom:4px;">❌ 拼寫還有地方不太一樣（可直接修改後再按「檢查拼寫」）：</div>${cmp}`;
 					}
 				};
 				document.getElementById('shCheckWriteBtn').addEventListener('click', checkWrite);
