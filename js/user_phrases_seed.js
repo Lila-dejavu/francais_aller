@@ -1,430 +1,230 @@
-// Preserved & refined custom French phrases (86 items)
+// Curated & refined French phrasebook seed (36 high-value items)
 window.USER_PHRASES_SEED = [
-    {
-        "fr":  "Pas mal.",
-        "zh":  "不錯!",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas trop mal.",
-        "zh":  "還不太差。",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas compris.",
-        "zh":  "不懂。",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas cher.",
-        "zh":  "不貴。便宜。",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas de quoi.",
-        "zh":  "沒甚麼。不客氣。",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas la peine.",
-        "zh":  "別費勁! 沒必要!",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas de problèmes.",
-        "zh":  "沒問題!",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas de soucis.",
-        "zh":  "沒問題 / 不客氣。",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas pour le moment.",
-        "zh":  "此刻還不行。",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas pour moi.",
-        "zh":  "我不要。",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas pour l\u0027instant.",
-        "zh":  "此刻不行。",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas trop tôt.",
-        "zh":  "不要太早。",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas trop tard.",
-        "zh":  "不要太晚。",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Pas trop fatigué(e) ?",
-        "zh":  "沒太累吧?",
-        "tag":  "Pas 實用短句"
-    },
-    {
-        "fr":  "Tu rigoles !",
-        "zh":  "你在開玩笑吧！",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Sérieux ?",
-        "zh":  "認真的嗎？/ 你是說真的？",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Sans blague ?",
-        "zh":  "不會吧？/ 不是開玩笑吧？",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "C\u0027est pas vrai !",
-        "zh":  "這不是真的！/ 怎麼可能！/ 不會吧!",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "C\u0027est dommage !",
-        "zh":  "真可惜！",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Je suis désolé(e) pour toi.",
-        "zh":  "我為你感到難過/抱歉。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "C\u0027est n\u0027importe quoi.",
-        "zh":  "這是胡說八道 / 這是亂七八糟。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "C\u0027est génial !",
-        "zh":  "這太棒了！/ 太厲害了！",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "C\u0027est super.",
-        "zh":  "超棒的。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "C\u0027est pas de chance.",
-        "zh":  "真倒楣。/ 運氣不好。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Ça, c\u0027est chiant !",
-        "zh":  "這很煩人！/ 這很無聊！",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Je te plains.",
-        "zh":  "我為你感到遺憾。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Je ne suis pas sorti(e) dehors depuis des jours parce que j\u0027ai honte de ma gueule.",
-        "zh":  "我已經有好幾天沒出門了，因為我很不爽自己的鳥臉。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "J\u0027ai zappé le cours ce matin parce que je me suis levé(e) trop tard.",
-        "zh":  "我今天早上翹了課，因為我起床太晚了。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Je suis en retard au rendez-vous parce que le bus est tout le temps à la bourre.",
-        "zh":  "我約會遲到了，因為公車總是拖拖拉拉。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Je me suis disputé(e) avec mes parents parce que je voulais partir chercher du boulot à Paris.",
-        "zh":  "我跟我爸媽吵架了，因為我想離開去巴黎找工作。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Je ne peux pas m\u0027acheter ce pull parce que j\u0027ai claqué tout mon fric dans les jeux vidéo.",
-        "zh":  "我不能買這件毛衣，因為我把所有的錢都砸在電玩上了。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Je stresse grave pour le permis parce que j\u0027ai peur de foirer l\u0027examen pratique.",
-        "zh":  "我為駕照考試壓力超大，因為我怕搞砸路考。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Je n\u0027ai pas postulé pour ce job parce que j\u0027ai honte de mon niveau d\u0027anglais.",
-        "zh":  "我沒有申請這份工作，因為我對我的英語水平感到羞恥。",
-        "tag":  "口語表達"
-    },
-    {
-        "fr":  "Je t\u0027aime.",
-        "zh":  "我愛你。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Merci.",
-        "zh":  "謝謝。",
-        "tag":  "自訂句型",
-        "note": "發音：/mɛʁ.si/（ㄇㄝㄦ-ㄙㄧ，重音在第二音節）"
-    },
-    {
-        "fr":  "J\u0027ai faim.",
-        "zh":  "我餓了。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention de venir étudier en France.",
-        "zh":  "我之前從未有過來法國學習的意願。",
-        "tag":  "意願與打算"
-    },
-    {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention de me marier avec un étranger.",
-        "zh":  "我之前從未有過跟外國人結婚的念頭。",
-        "tag":  "意願與打算"
-    },
-    {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention de devenir mère.",
-        "zh":  "我之前從未有過做母親的意願。",
-        "tag":  "意願與打算"
-    },
-    {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention de déménager dans cette ville.",
-        "zh":  "我之前從未有過搬到這個城市的意願。",
-        "tag":  "意願與打算"
-    },
-    {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention de te mentir.",
-        "zh":  "我之前從未有過對你說謊的想法。",
-        "tag":  "意願與打算"
-    },
-    {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention de démissionner de mon poste.",
-        "zh":  "我之前從未有過離職的意願。",
-        "tag":  "意願與打算"
-    },
-    {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention d\u0027acheter une voiture si chère.",
-        "zh":  "我之前從未有過購買一輛這麼貴的汽車的意願。",
-        "tag":  "意願與打算"
-    },
-    {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention de me marier si jeune.",
-        "zh":  "我之前從未有過這麼早就結婚的意願。",
-        "tag":  "意願與打算"
-    },
-    {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention de parler de ma vie conjugale à personne.",
-        "zh":  "我之前從未有過將我的婚姻生活告訴任何人的意願。",
-        "tag":  "意願與打算"
-    },
-    {
-        "fr":  "Je n\u0027avais jamais eu l\u0027intention de voyager seul(e) en Asie.",
-        "zh":  "我之前從未有過獨自一人去亞洲旅行的意願。",
-        "tag":  "意願與打算"
-    },
-    {
-        "fr":  "Ça va vraiment m\u0027aider.",
-        "zh":  "這真的會幫到我。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Ça va vraiment changer sa vie.",
-        "zh":  "這真的會改變他的生活。",
-        "tag":  "影響與結果"
-    },
-    {
-        "fr":  "Ça va vraiment me motiver.",
-        "zh":  "這真的會讓我更有動力。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Ça va vraiment te surprendre.",
-        "zh":  "這真的會讓你很驚訝。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Ça va vraiment arranger les choses.",
-        "zh":  "這真的會讓事情更順利。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Ça va vraiment poser problème.",
-        "zh":  "這真的會造成問題。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Ça va vraiment nous simplifier la vie.",
-        "zh":  "這真的會讓我們的生活更簡化。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Ça va vraiment coûter cher.",
-        "zh":  "這真的會很花錢。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Ça va vraiment dégénérer.",
-        "zh":  "這真的會失控。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Ça va vraiment faire plaisir à tout le monde.",
-        "zh":  "這真的會讓大家很開心。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "C\u0027est très gentil !",
-        "zh":  "太客氣了！",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "C\u0027est super sympa !",
-        "zh":  "真是超級NICE！",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Vous n\u0027auriez pas dû !",
-        "zh":  "您實在不必如此！/ 您太破費了！",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Je vous remercie de votre invitation.",
-        "zh":  "我感謝您的邀請。",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Merci beaucoup !",
-        "zh":  "非常感謝！/ 多謝！",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Mille mercis !",
-        "zh":  "萬分感謝！/ 數不盡的感謝！",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Je suis touché(e) !",
-        "zh":  "我很感動！/ 我很受用！",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Ça me fait très plaisir !",
-        "zh":  "這讓我非常高興！",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "Merci du fond du cœur !",
-        "zh":  "由衷感謝！/ 衷心感謝！",
-        "tag":  "自訂句型"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de faire les devoirs.",
-        "zh":  "我懶得寫作業。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de me lever.",
-        "zh":  "我懶得起來。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de bosser.",
-        "zh":  "我懶得工作。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de lui parler.",
-        "zh":  "我懶得跟她/他說話。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de penser à toi.",
-        "zh":  "我懶得想你。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de faire la vaisselle.",
-        "zh":  "我懶得洗碗。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de répondre au téléphone.",
-        "zh":  "我懶得接電話。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de marcher jusqu\u0027à l\u0027arrêt de bus.",
-        "zh":  "我懶得走到公車站。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de cuisiner.",
-        "zh":  "我懶得煮飯。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de ranger ma chambre.",
-        "zh":  "我懶得整理我的房間。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de lire ce livre.",
-        "zh":  "我懶得讀這本書。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de sortir le chien.",
-        "zh":  "我懶得遛狗。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de mettre des chaussettes.",
-        "zh":  "我懶得穿襪子。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de me faire des amis parmi les Coréens.",
-        "zh":  "我懶得跟韓國人交朋友。",
-        "tag":  "懶散口語 (flemme)",
-        "note": "交朋友用反身動詞 se faire des amis；民族名詞（les Coréens）首字母要大寫。"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de mémoriser les noms de plantes.",
-        "zh":  "我懶得記植物的名稱。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de me brosser les dents.",
-        "zh":  "我懶得刷牙。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de prendre une douche.",
-        "zh":  "我懶得洗澡。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme d\u0027aller au supermarché.",
-        "zh":  "我懶得去超市。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de faire du sport aujourd\u0027hui.",
-        "zh":  "我懶得今天做運動。",
-        "tag":  "懶散口語 (flemme)"
-    },
-    {
-        "fr":  "J\u0027ai la flemme de sortir ce soir.",
-        "zh":  "我今晚懶得出門。",
-        "tag":  "懶散口語 (flemme)"
-    }
+	// ===== 1. Pas 實用短句 (6) =====
+	{
+		fr: "Pas mal.",
+		zh: "不錯！ / 還行。",
+		tag: "Pas 實用短句",
+		note: "日常超高頻回應，稱讚事物或回答「近況如何」都萬用。"
+	},
+	{
+		fr: "Pas de problème.",
+		zh: "沒問題！",
+		tag: "Pas 實用短句",
+		note: "否定 pas de 後習慣接單數名詞，書面與 DELF 考試建議不加 s。"
+	},
+	{
+		fr: "Pas de souci.",
+		zh: "沒問題！ / 別擔心。",
+		tag: "Pas 實用短句",
+		note: "比 Pas de problème 更親切自然；標準寫法用單數。"
+	},
+	{
+		fr: "Pas la peine.",
+		zh: "沒必要！ / 別費勁了。",
+		tag: "Pas 實用短句",
+		note: "完整說法為 Ce n'est pas la peine.，客氣婉拒幫忙時很好用。"
+	},
+	{
+		fr: "Pas pour le moment.",
+		zh: "目前還不行。 / 暫時不用。",
+		tag: "Pas 實用短句",
+		note: "婉拒推銷或表示「現在暫時不」超實用，也常說 Pas pour l'instant."
+	},
+	{
+		fr: "Pas trop tôt !",
+		zh: "總算來了！ / 早就該這樣了！",
+		tag: "Pas 實用短句",
+		note: "法國口語慣用語（= C'est pas trop tôt !），帶點「等好久終於」的語氣，不是「不要太早」喔！"
+	},
+
+	// ===== 2. 禮貌與感謝 (6) =====
+	{
+		fr: "C'est très gentil de votre part !",
+		zh: "您真是太客氣了！",
+		tag: "禮貌與感謝",
+		note: "比單說 C'est très gentil 更完整道地，DELF 口說加分；對熟人改為 de ta part。"
+	},
+	{
+		fr: "Je vous remercie de votre invitation.",
+		zh: "非常感謝您的邀請。",
+		tag: "禮貌與感謝",
+		note: "正式書信與郵件開場萬用句：remercier qqn de + 名詞。"
+	},
+	{
+		fr: "Vous n'auriez pas dû !",
+		zh: "您實在不必如此！ / 太破費了！",
+		tag: "禮貌與感謝",
+		note: "條件式過去式，到法國人家作客或收到禮物時非常道地。"
+	},
+	{
+		fr: "Ça me fait très plaisir !",
+		zh: "這讓我非常高興！",
+		tag: "禮貌與感謝",
+		note: "faire plaisir à qqn = 讓某人開心，DELF 口說與日常皆適用。"
+	},
+	{
+		fr: "Je suis vraiment touchée !",
+		zh: "我真的很感動！",
+		tag: "禮貌與感謝",
+		note: "表達深受感動；男性自稱時寫 touché。"
+	},
+	{
+		fr: "Merci du fond du cœur !",
+		zh: "由衷感謝！ / 衷心謝謝你！",
+		tag: "禮貌與感謝",
+		note: "表達真摯深切的感謝；口語也常說 Mille mercis !（萬分感謝）。"
+	},
+
+	// ===== 3. 日常反應口語 (7) =====
+	{
+		fr: "Tu rigoles !",
+		zh: "你在開玩笑吧！",
+		tag: "日常反應口語",
+		note: "⚠️ 口語表達（熟人間使用）；正式場合或考試可改說 Vous plaisantez ?"
+	},
+	{
+		fr: "Sans blague ?",
+		zh: "真的假的？ / 不是開玩笑吧？",
+		tag: "日常反應口語",
+		note: "日常表達驚訝的常用回應，口語中也常單說 Sérieux ?"
+	},
+	{
+		fr: "C'est dommage !",
+		zh: "真可惜！",
+		tag: "日常反應口語",
+		note: "日常與 DELF B1 口說皆適用，後面可接 que + 虛擬式表達遺憾。"
+	},
+	{
+		fr: "Je suis désolée pour toi.",
+		zh: "我替你感到難過 / 抱歉。",
+		tag: "日常反應口語",
+		note: "安慰對方遇到不順心的事時使用；男性自稱時寫 désolé。"
+	},
+	{
+		fr: "Je te plains.",
+		zh: "我真同情你 / 你真辛苦。",
+		tag: "日常反應口語",
+		note: "plaindre qqn = 同情某人，語氣帶點「真替你覺得慘」，不同於禮貌道歉。"
+	},
+	{
+		fr: "C'est n'importe quoi !",
+		zh: "簡直胡說八道！ / 太離譜了！",
+		tag: "日常反應口語",
+		note: "口語常用於強烈不認同或覺得荒謬；DELF 考試建議改說 Cela n'a aucun sens."
+	},
+	{
+		fr: "C'est pas de chance.",
+		zh: "真倒楣 / 運氣不好。",
+		tag: "日常反應口語",
+		note: "口語省略 ne；完整書面寫法為 Ce n'est pas de chance."
+	},
+
+	// ===== 4. 因果敘事與生活口語 (6) =====
+	{
+		fr: "J'ai zappé le cours ce matin parce que je me suis levée trop tard.",
+		zh: "我今天早上翹課了，因為我起床太晚了。",
+		tag: "因果敘事與生活口語",
+		note: "⚠️ 口語：zapper = 跳過／翹課（考試用 manquer un cours）；男性寫 levé。"
+	},
+	{
+		fr: "Je suis en retard au rendez-vous parce que le bus est tout le temps à la bourre.",
+		zh: "我約會遲到了，因為公車總是誤點。",
+		tag: "因果敘事與生活口語",
+		note: "⚠️ 口語：être à la bourre = 趕時間／誤點；DELF 考試請統一用 être en retard。"
+	},
+	{
+		fr: "Je me suis disputée avec mes parents parce que je voulais chercher du travail à Paris.",
+		zh: "我跟爸媽吵架了，因為我想去巴黎找工作。",
+		tag: "因果敘事與生活口語",
+		note: "se disputer avec qqn = 與人吵架（口語常把 travail 說成 boulot）；男性寫 disputé。"
+	},
+	{
+		fr: "Je n'ai pas postulé pour ce poste parce que je manque de confiance en mon anglais.",
+		zh: "我沒有申請這份工作，因為我對自己的英文缺乏信心。",
+		tag: "因果敘事與生活口語",
+		note: "DELF B1 職場主題加分句！postuler pour un poste = 應徵職位；manquer de confiance en = 對…沒信心。"
+	},
+	{
+		fr: "Je stresse grave pour le permis parce que j'ai peur de rater l'examen pratique.",
+		zh: "我對考駕照壓力超大，因為我怕沒過路考。",
+		tag: "因果敘事與生活口語",
+		note: "⚠️ 僅限口語（stresse grave）；更粗俗口語會把 rater 說成 foirer，DELF 考試請用 être stressée / échouer。"
+	},
+	{
+		fr: "Ça, c'est vraiment chiant !",
+		zh: "這真的很煩人！",
+		tag: "因果敘事與生活口語",
+		note: "⚠️ 僅限熟人口語（偏粗俗），DELF 考試絕不可用！正式請改說 C'est vraiment pénible / embêtant."
+	},
+
+	// ===== 5. 影響與結果 (Ça va...) (5) =====
+	{
+		fr: "Ça va vraiment m'aider.",
+		zh: "這真的會幫到我。",
+		tag: "影響與結果",
+		note: "最近未來式 aller + 原形動詞，口說最自然的「會…」表達。"
+	},
+	{
+		fr: "Ça va vraiment arranger les choses.",
+		zh: "這真的會讓事情更順利 / 好轉。",
+		tag: "影響與結果",
+		note: "arranger les choses = 改善局面、把事情妥善解決。"
+	},
+	{
+		fr: "Ça va vraiment poser problème.",
+		zh: "這真的會造成問題。",
+		tag: "影響與結果",
+		note: "poser problème 是 DELF B1 討論社會與生活議題超高頻搭配！"
+	},
+	{
+		fr: "Ça va vraiment nous simplifier la vie.",
+		zh: "這真的會讓我們的生活輕鬆很多。",
+		tag: "影響與結果",
+		note: "simplifier la vie à qqn = 讓生活更便利，科技與日常主題萬用。"
+	},
+	{
+		fr: "Ça va vraiment faire plaisir à tout le monde.",
+		zh: "這真的會讓大家都很開心。",
+		tag: "影響與結果",
+		note: "faire plaisir à + 人；注意 tout le monde 永遠配單數動詞。"
+	},
+
+	// ===== 6. 意願與懶散口語 (6) =====
+	{
+		fr: "Je n'avais jamais eu l'intention de venir étudier en France.",
+		zh: "我之前從沒打算要來法國念書。",
+		tag: "意願與懶散口語",
+		note: "愈過去式 avoir l'intention de + V，用來講「本來沒打算，後來卻發生」的轉折，DELF 口說 Part 1 很好用。"
+	},
+	{
+		fr: "Je n'avais jamais eu l'intention de démissionner de mon poste.",
+		zh: "我原本從未有過離職的念頭。",
+		tag: "意願與懶散口語",
+		note: "démissionner de son poste = 辭職；職場敘事高頻片語。"
+	},
+	{
+		fr: "Je n'ai jamais eu l'intention de parler de ma vie privée à qui que ce soit.",
+		zh: "我從沒打算把我的私生活告訴任何人。",
+		tag: "意願與懶散口語",
+		note: "否定句已有 jamais 時，「任何人」要用 à qui que ce soit，避免再疊加 à personne。"
+	},
+	{
+		fr: "J'ai la flemme de faire mes devoirs.",
+		zh: "我懶得寫作業。",
+		tag: "意願與懶散口語",
+		note: "⚠️ 口語高頻片語 avoir la flemme de + V（DELF 考試勿用）；寫自己的作業用所有格 mes devoirs。"
+	},
+	{
+		fr: "J'ai la flemme de cuisiner ce soir.",
+		zh: "我今晚懶得煮飯。",
+		tag: "意願與懶散口語",
+		note: "⚠️ 口語：法國生活幾乎天天會聽到的地道說法。"
+	},
+	{
+		fr: "J'ai la flemme de sortir aujourd'hui.",
+		zh: "我今天懶得出門。",
+		tag: "意願與懶散口語",
+		note: "⚠️ 口語：記住 avoir la flemme de + V 即可自由替換任何動詞！"
+	}
 ];

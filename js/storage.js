@@ -24,7 +24,7 @@
 			const seed = Array.isArray(window.USER_PHRASES_SEED) ? window.USER_PHRASES_SEED : [];
 			return {
 				version: 2,
-				seedVersion: 2,
+				seedVersion: 3,
 				completedUnits: {},
 				srs: {},
 				userPhrases: seed.map((p, idx) => ({
@@ -73,6 +73,7 @@
 						this.state.userPhrases = def.userPhrases;
 					}
 					this._migrateSeedV2();
+					this._migrateSeedV3();
 					return this.state;
 				}
 			} catch (e) {
@@ -127,6 +128,30 @@
 				return true;
 			});
 			this.state.seedVersion = 2;
+			this.save();
+		},
+
+		_migrateSeedV3() {
+			if (!this.state || (this.state.seedVersion || 0) >= 3) return;
+			const seed = Array.isArray(window.USER_PHRASES_SEED) ? window.USER_PHRASES_SEED : [];
+			// Keep all manually added / bulk-imported user phrases (non-seed IDs) untouched
+			const customPhrases = (this.state.userPhrases || []).filter(p =>
+				p && p.fr && !String(p.id || '').startsWith('seed_')
+			);
+			const customKeys = new Set(customPhrases.map(p => p.fr.trim().toLowerCase()));
+			const now = Date.now();
+			const refinedSeed = seed
+				.filter(p => p && p.fr && !customKeys.has(p.fr.trim().toLowerCase()))
+				.map((p, idx) => ({
+					id: `seed_${idx + 1}`,
+					fr: (p.fr || '').trim(),
+					zh: (p.zh || '').trim(),
+					tag: p.tag || '日常實用',
+					note: p.note || '',
+					createdAt: now - (seed.length - idx) * 1000
+				}));
+			this.state.userPhrases = [...customPhrases, ...refinedSeed];
+			this.state.seedVersion = 3;
 			this.save();
 		},
 
